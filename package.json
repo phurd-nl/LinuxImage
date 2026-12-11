@@ -1,0 +1,9 @@
+{
+  "name": "linux-encryption",
+  "private": true,
+  "description": "Shell and Python repo: package.json only gives the Foundation kit's ci.sh its lint and test entry points.",
+  "scripts": {
+    "lint": "bash scripts/run-checks.sh lint",
+    "test": "bash scripts/run-checks.sh test"
+  }
+}
