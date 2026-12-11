@@ -50,6 +50,8 @@ check "lock screen policy locked"     "test -f /etc/dconf/db/local.d/locks/00-ne
 check "no pending security updates"   "[ -z \"\$(apt list --upgradable 2>/dev/null | grep -- -security)\" ]"
 check "Wazuh running"                 "systemctl is-active wazuh-agent"
 check "UniFi Endpoint installed"      "dpkg -s unifi-endpoint | grep -q 'install ok installed'"
+check "NextDesk Endpoint running"     "systemctl is-active nextdesk-agent"
+check "NextDesk Endpoint enrolled"    "test -f /var/lib/nextdesk/device-credential.json && test ! -e /etc/nextdesk/enroll.token"
 
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
