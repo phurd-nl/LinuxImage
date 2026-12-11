@@ -1,6 +1,6 @@
 #!/bin/bash
 # Linux counterparts of the agents every Windows image installs.
-# Atera and UniFi Endpoint come from the imaging host. Wazuh installs only
+# UniFi Endpoint comes from the imaging host. Wazuh installs only
 # when the registration password was provided to this run. It is not stored here.
 set -u
 # HTTPS with the imaging host's public key pinned: secrets never go in clear (security review C2).
@@ -50,32 +50,6 @@ fetch_for_mac() {
   fi
   return 1
 }
-
-if fetch_for_mac atera /tmp/atera-install.url; then
-  ATERA_URL="$(head -n 1 /tmp/atera-install.url | tr -d '\r')"
-  rm -f /tmp/atera-install.url
-  if [ -n "$ATERA_URL" ]; then
-    echo "[agents] installing Atera"
-    # Atera's script ends with systemctl daemon-reload/enable/start, which fail in the
-    # installer chroot (no running systemd). Its files and settings are in place by then,
-    # so enable the unit with a plain symlink; it starts on the first real boot.
-    curl -fsSL "$ATERA_URL" | bash || true
-    unit=/etc/systemd/system/AteraAgent.service
-    if [ -f /etc/atera-agent/.settings.json ] && [ -f "$unit" ]; then
-      want=$(sed -n 's/^WantedBy=//p' "$unit" | head -n 1)
-      want=${want:-multi-user.target}
-      mkdir -p "/etc/systemd/system/${want}.wants"
-      ln -sf ../AteraAgent.service "/etc/systemd/system/${want}.wants/AteraAgent.service"
-      echo "[agents] Atera installed; it starts on first boot"
-      # Its settings hold the account and agent ids (security review H3): root only.
-      chmod 700 /etc/atera-agent; chmod -R go-rwx /etc/atera-agent
-    else
-      echo "[agents] WARN Atera install failed"
-    fi
-  fi
-else
-  echo "[agents] Atera installer not available for this laptop"
-fi
 
 if fetch_for_mac unifi /tmp/unifi-endpoint.deb; then
   echo "[agents] installing UniFi Endpoint"

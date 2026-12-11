@@ -21,7 +21,6 @@ install -d -m 700 "$STATE"
 finish_imaging() {
   rm -f /opt/linux-encryption-setup.tar.gz /opt/late-install-linux-encryption.sh /tmp/nl-installer-logs.zip /var/log/imaging-firstboot-recovery.log
   rm -rf /opt/linux-encryption-setup/imaging /opt/linux-encryption-setup/webgui
-  if [ -d /etc/atera-agent ]; then chmod 700 /etc/atera-agent; chmod -R go-rwx /etc/atera-agent; fi
   # Installing authd re-runs pam-auth-update, which puts nullok back (review M1).
   sed -i 's/[[:space:]]nullok\b//' /etc/pam.d/common-auth 2>/dev/null || true
   snap disconnect firefox:camera >/dev/null 2>&1 || true
@@ -131,28 +130,20 @@ if lspci 2>/dev/null | grep -qi nvidia; then
 fi
 nmcli -t -f NAME connection show 2>/dev/null | grep -qx "Nextlink_Corp" || problems+=("Office Wi-Fi (Nextlink_Corp) is not configured.")
 # Agents, shown on the ticket like Windows. Services can still be starting on first boot.
-atera=false; wazuh=false; unifi=false
+wazuh=false; unifi=false
 for _ in $(seq 1 36); do  # up to 3 minutes
-  systemctl is-active --quiet AteraAgent.service && atera=true
-  systemctl is-active --quiet wazuh-agent.service && wazuh=true
-  [ "$atera" = true ] && [ "$wazuh" = true ] && break
+  systemctl is-active --quiet wazuh-agent.service && wazuh=true && break
   sleep 5
 done
 dpkg-query -W -f='${Status}' unifi-endpoint 2>/dev/null | grep -q "install ok installed" && unifi=true
-if [ "$atera" != true ]; then
-  # Say why on the ticket: the service state and its last log lines.
-  why=$( { systemctl is-enabled AteraAgent.service 2>&1; systemctl is-active AteraAgent.service 2>&1;
-           journalctl -u AteraAgent.service -b -n 4 --no-pager -o cat 2>&1; } | tr '\n' ' ' | cut -c1-400)
-  problems+=("Atera agent is not running: ${why}")
-fi
 [ "$wazuh" = true ] || problems+=("Wazuh agent is not running.")
 [ "$unifi" = true ] || problems+=("UniFi Endpoint is not installed.")
 
 PROBLEMS=$(IFS=$'\x1f'; printf '%s' "${problems[*]:-}")
 CHECKS=$(IFS=$'\x1f'; printf '%s' "${checks[*]:-}")
-report=$(STATE="$STATE" PROBLEMS="$PROBLEMS" CHECKS="$CHECKS" python3 - "$secure_boot" "$tpm" "$entra" "$encryption" "$macs" "$atera" "$wazuh" "$unifi" <<'PY'
+report=$(STATE="$STATE" PROBLEMS="$PROBLEMS" CHECKS="$CHECKS" python3 - "$secure_boot" "$tpm" "$entra" "$encryption" "$macs" "$wazuh" "$unifi" <<'PY'
 import json, os, sys, pathlib, time
-sb, tpm, entra, enc, macs, atera, wazuh, unifi = sys.argv[1:9]
+sb, tpm, entra, enc, macs, wazuh, unifi = sys.argv[1:8]
 def dmi(name):
     try: return pathlib.Path(f"/sys/class/dmi/id/{name}").read_text().strip()
     except OSError: return ""
@@ -168,7 +159,7 @@ print(json.dumps({
     "manufacturer": dmi("sys_vendor"), "model": dmi("product_version") if dmi("sys_vendor") == "LENOVO" else dmi("product_name"),
     "hostname": os.uname().nodename, "entra_joined": entra == "true", "secure_boot": sb == "true",
     "tpm_ready": tpm == "true", "encryption": enc, "apps_ok": apps.get("ok", []), "apps_failed": apps.get("failed", []),
-    "agents": {"atera": atera == "true", "wazuh": wazuh == "true", "unifi": unifi == "true"},
+    "agents": {"wazuh": wazuh == "true", "unifi": unifi == "true"},
     "problems": problems, "checks": checks, "finished": time.strftime("%Y-%m-%d %H:%M"),
 }))
 PY

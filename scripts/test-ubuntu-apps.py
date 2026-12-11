@@ -23,6 +23,9 @@ def main() -> None:
     noc = plan(["tabby", "vantage-alpha"])
     assert {row["id"] for row in noc["debs"]} == {"tabby", "vantage-alpha"}
     assert all(row["url"].startswith("http://192.168.26.106:8090/apps/") for row in noc["debs"])
+    stale = plan(["atera"])
+    assert stale["apt"] == [] and stale["debs"] == [], stale
+    assert stale["skipped"] == [{"id": "atera", "reason": "not installed on Ubuntu images"}], stale
     tools = plan(["angry-ip", "winbox", "dude"])
     assert {row["id"] for row in tools["debs"]} == {"angry-ip", "winbox"}
     assert "zenmap" in tools["apt"]
@@ -39,7 +42,7 @@ def main() -> None:
     late = Path(__file__).resolve().parents[1] / "imaging" / "late-install-linux-encryption.sh"
     text = late.read_text()
     # Entra setup and the report run in the background (Type=simple) and retry on failure;
-    # a oneshot in multi-user.target held the boot and starved AteraAgent (11 Nov).
+    # a oneshot in multi-user.target held the boot and starved later units (11 Nov).
     assert "TimeoutStartSec=0" not in text
     assert text.count("Type=simple") >= 2
     assert text.count("Restart=on-failure") >= 2

@@ -35,7 +35,7 @@ fi
 # Disk encryption is done by the installer (TPM-backed full disk). Nothing to fetch here.
 
 # One name per laptop, from its serial: every image was "ubuntu-laptop", which collides in
-# Wazuh, Atera, DHCP and logs (review H2). Set before the agents register.
+# Wazuh, DHCP and logs (review H2). Set before the agents register.
 serial=$(tr -cd 'A-Za-z0-9-' < /sys/class/dmi/id/product_serial 2>/dev/null)
 if [ -n "$serial" ]; then
   echo "NL-$serial" > /etc/hostname
@@ -71,7 +71,7 @@ chmod 755 "$INSTALL_ROOT/scripts/imaging-firstboot.sh" 2>/dev/null || true
 cat > /etc/systemd/system/imaging-firstboot.service << 'UNIT'
 [Unit]
 Description=File the disk recovery key and send the imaging report
-# Not After= the agents: AteraAgent is ordered after graphical.target, so that made a cycle and
+# Not After= the agents: an agent ordered after graphical.target made a cycle and
 # systemd dropped this job (11 Nov). imaging-firstboot.sh waits up to 3 minutes for them instead.
 After=network-online.target snapd.seeded.service nextlink-entra-authd.service
 Wants=network-online.target
@@ -80,7 +80,7 @@ StartLimitIntervalSec=0
 
 [Service]
 # simple, not oneshot: a oneshot in multi-user.target holds the target until it exits, and
-# AteraAgent (after graphical.target) then cannot start while the report waits for it (11 Nov).
+# units after graphical.target then cannot start while the report waits for them (11 Nov).
 Type=simple
 ExecStart=/opt/linux-encryption-setup/scripts/imaging-firstboot.sh
 Restart=on-failure
