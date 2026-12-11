@@ -13,6 +13,11 @@ PIN="sha256//2jFl+1+PP0iTZrp+8/ltxQhVt2Ed+9m9cyuQUGhi5IM="
 hcurl() { curl -sf --pinnedpubkey "$PIN" -k "$@"; }
 STATE=/var/lib/linux-encryption-setup
 DONE="$STATE/report-sent"
+NEXTDESK_CREDENTIAL=/var/lib/nextdesk/device-credential.json
+nextdesk_endpoint_ready() {
+  systemctl is-active --quiet nextdesk-agent.service && [ -f "$NEXTDESK_CREDENTIAL" ]
+}
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 install -d -m 700 "$STATE"
 
 # After the report: lock down what imaging needed and remove what it left behind
@@ -130,20 +135,25 @@ if lspci 2>/dev/null | grep -qi nvidia; then
 fi
 nmcli -t -f NAME connection show 2>/dev/null | grep -qx "Nextlink_Corp" || problems+=("Office Wi-Fi (Nextlink_Corp) is not configured.")
 # Agents, shown on the ticket like Windows. Services can still be starting on first boot.
-wazuh=false; unifi=false
+wazuh=false; unifi=false; nextdesk_endpoint=false
 for _ in $(seq 1 36); do  # up to 3 minutes
   systemctl is-active --quiet wazuh-agent.service && wazuh=true && break
+  sleep 5
+done
+for _ in $(seq 1 36); do  # up to 3 minutes: it enrolls on its first start
+  nextdesk_endpoint_ready && nextdesk_endpoint=true && break
   sleep 5
 done
 dpkg-query -W -f='${Status}' unifi-endpoint 2>/dev/null | grep -q "install ok installed" && unifi=true
 [ "$wazuh" = true ] || problems+=("Wazuh agent is not running.")
 [ "$unifi" = true ] || problems+=("UniFi Endpoint is not installed.")
+[ "$nextdesk_endpoint" = true ] || problems+=("NextDesk Endpoint agent is not running or not enrolled.")
 
 PROBLEMS=$(IFS=$'\x1f'; printf '%s' "${problems[*]:-}")
 CHECKS=$(IFS=$'\x1f'; printf '%s' "${checks[*]:-}")
-report=$(STATE="$STATE" PROBLEMS="$PROBLEMS" CHECKS="$CHECKS" python3 - "$secure_boot" "$tpm" "$entra" "$encryption" "$macs" "$wazuh" "$unifi" <<'PY'
+report=$(STATE="$STATE" PROBLEMS="$PROBLEMS" CHECKS="$CHECKS" python3 - "$secure_boot" "$tpm" "$entra" "$encryption" "$macs" "$wazuh" "$unifi" "$nextdesk_endpoint" <<'PY'
 import json, os, sys, pathlib, time
-sb, tpm, entra, enc, macs, wazuh, unifi = sys.argv[1:8]
+sb, tpm, entra, enc, macs, wazuh, unifi, nextdesk_endpoint = sys.argv[1:9]
 def dmi(name):
     try: return pathlib.Path(f"/sys/class/dmi/id/{name}").read_text().strip()
     except OSError: return ""
@@ -159,7 +169,7 @@ print(json.dumps({
     "manufacturer": dmi("sys_vendor"), "model": dmi("product_version") if dmi("sys_vendor") == "LENOVO" else dmi("product_name"),
     "hostname": os.uname().nodename, "entra_joined": entra == "true", "secure_boot": sb == "true",
     "tpm_ready": tpm == "true", "encryption": enc, "apps_ok": apps.get("ok", []), "apps_failed": apps.get("failed", []),
-    "agents": {"wazuh": wazuh == "true", "unifi": unifi == "true"},
+    "agents": {"wazuh": wazuh == "true", "unifi": unifi == "true", "nextdesk_endpoint": nextdesk_endpoint == "true"},
     "problems": problems, "checks": checks, "finished": time.strftime("%Y-%m-%d %H:%M"),
 }))
 PY

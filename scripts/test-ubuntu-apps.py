@@ -26,6 +26,8 @@ def main() -> None:
     stale = plan(["atera"])
     assert stale["apt"] == [] and stale["debs"] == [], stale
     assert stale["skipped"] == [{"id": "atera", "reason": "not installed on Ubuntu images"}], stale
+    agent = plan(["nextdesk-endpoint"])
+    assert agent["skipped"] == [{"id": "nextdesk-endpoint", "reason": "installed by the Linux agent step"}], agent
     tools = plan(["angry-ip", "winbox", "dude"])
     assert {row["id"] for row in tools["debs"]} == {"angry-ip", "winbox"}
     assert "zenmap" in tools["apt"]
