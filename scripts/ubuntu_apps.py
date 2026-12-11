@@ -40,7 +40,7 @@ ZIP = {
 SKIP = {
     "unifi-vpn": "included in the UniFi Endpoint package",
     "nextdesk-endpoint": "no Ubuntu package yet",
-    "atera": "installed by the Linux agent step",
+    "atera": "not installed on Ubuntu images",
     "wazuh": "installed by the Linux agent step",
     "unifi-identity": "included in the UniFi Endpoint package",
     "winscp": "no Linux version; FileZilla is installed instead",
