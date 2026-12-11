@@ -69,6 +69,9 @@ install_unifi() {
 
 # The link file holds an Infara Scale share link with the enrollment token in its path.
 # It reaches curl only on stdin, and the work dir is 0700 and always removed.
+# The link serves NextDesk's generated bootstrap: it unzips nextdesk-agent-linux.zip, writes the
+# token to a 0600 enroll.token beside install-linux.sh, and runs install-linux.sh with no
+# arguments, so the token is never in argv. Any other payload is refused (needs unzip).
 install_nextdesk_endpoint() {
   local work rc=0
   work="$(umask 077; mktemp -d "${TMPDIR:-/tmp}/nextdesk-endpoint.XXXXXX")" || return 1
@@ -88,7 +91,15 @@ nextdesk_endpoint_in() {
     echo "[agents] ERROR NextDesk Endpoint installer download failed" >&2
     return 1
   fi
-  command -v unzip >/dev/null || apt-get install -y -qq unzip
+  if ! grep -qF 'install-linux.sh' "$work/bootstrap.sh" \
+      || ! grep -qF 'chmod 600 "$sdir/enroll.token"' "$work/bootstrap.sh"; then
+    echo "[agents] ERROR NextDesk Endpoint link did not return the install-linux.sh bootstrap" >&2
+    return 1
+  fi
+  if ! command -v unzip >/dev/null && ! apt-get install -y -qq unzip; then
+    echo "[agents] ERROR NextDesk Endpoint needs unzip and it did not install" >&2
+    return 1
+  fi
   if ! systemd_running; then
     # In the installer chroot the agent cannot start, and install-linux.sh's health gate
     # would fail. It is enabled here and starts and enrolls on first boot.

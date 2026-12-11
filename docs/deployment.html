@@ -238,7 +238,7 @@
           <li><strong>3. Choose OS</strong><span>Windows 11 or Ubuntu 26.04.</span></li>
           <li><strong>4. Ticket</strong><span>A NextDesk ticket number is required. UAT or Prod on Infara Scale.</span></li>
           <li><strong>5. Person</strong><span>The ticket supplies the employee and department. The employee does not sign in here.</span></li>
-          <li><strong>6. Software</strong><span>That department’s list, plus UniFi VPN on every laptop. The NextDesk endpoint stays off.</span></li>
+          <li><strong>6. Software</strong><span>That department’s list, plus UniFi VPN on every laptop. NextDesk Endpoint installs on Ubuntu; Windows has no package yet.</span></li>
           <li><strong>7. Deploy</strong><span>Refused until the ticket resolves. Then it writes the choice and starts the installer.</span></li>
         </ol>
         <div class="table-region" tabindex="0" aria-label="What each Entra group unlocks">
@@ -384,8 +384,9 @@
           for after that person signs in. Both installers read that same
           file. The list comes from the NextDesk ticket: the employee on
           the ticket, that person’s department, and the department software
-          already on the depot. UniFi VPN is on every laptop. The NextDesk
-          endpoint package is present in the plan and stays turned off.
+          already on the depot. UniFi VPN is on every laptop. NextDesk Endpoint
+          installs on Ubuntu laptops from a per-laptop link on the imaging
+          host; Windows has no package yet.
           Deploy does not run without a resolved ticket.
         </p>
         <ol class="steps">
