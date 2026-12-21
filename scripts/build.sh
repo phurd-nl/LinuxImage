@@ -33,6 +33,7 @@ say "1b. Image baseline contract"
 bash "$REPO/scripts/test-harden-baseline.sh" && ok "harden-image-baseline" || no "harden-image-baseline"
 bash "$REPO/scripts/test-setup-timeshift.sh" && ok "setup-timeshift" || no "setup-timeshift"
 bash "$REPO/scripts/test-setup-entra-authd.sh" && ok "setup-entra-authd" || no "setup-entra-authd"
+python3 "$REPO/scripts/test-windows-layout.py" >/dev/null && ok "windows-layout" || no "windows-layout"
 bash "$REPO/scripts/test-luks-format.sh" && ok "luks-format" || no "luks-format"
 bash "$REPO/imaging/test-seed-password.sh" && ok "seed-password" || no "seed-password"
 if grep -q 'ChangeMeOnFirstLogin' "$REPO/imaging/ubuntu-26.04-desktop-autoinstall.yaml"; then
