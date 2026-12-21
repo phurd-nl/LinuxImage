@@ -38,7 +38,8 @@ The login screenshot shows the background and logo only. The preview has no GDM 
 - `apt-get -s` runs first. If apt plans to remove any package, the install stops.
 - Nothing is downloaded on the laptop. The extension zips are in `imaging/extensions/`, pinned by SHA-256 in `windows_layout.py`.
 
-## Try it on a VM (Entra-joined 26.04 test VM, not a laptop)
+## Try it on a VM or the test laptop
+Step-by-step for the test laptop, including the NextPass bundle: [windows-layout-test-laptop.md](windows-layout-test-laptop.md).
 ```bash
 sudo bash scripts/windows-layout.sh --install    # then log out and back in
 sudo bash scripts/windows-layout.sh --verify     # guardrail + files present
