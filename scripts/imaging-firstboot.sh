@@ -31,12 +31,16 @@ finish_imaging() {
   snap disconnect firefox:camera >/dev/null 2>&1 || true
   snap disconnect firefox:audio-record >/dev/null 2>&1 || true
   systemctl mask cloud-init.target cloud-init.service cloud-init-local.service cloud-config.service cloud-final.service >/dev/null 2>&1 || true
+  # No SSH server on these laptops (security review F05): drop the host keys cloud-init made.
+  # cloud-init is masked on the line above, so nothing makes new ones.
+  dpkg -s openssh-server >/dev/null 2>&1 || rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
   systemctl disable --now nextlink-boot-log.timer >/dev/null 2>&1 || true
   rm -f /etc/systemd/system/nextlink-boot-log.timer /etc/systemd/system/nextlink-boot-log.service /usr/local/sbin/nextlink-boot-log
   rm -f /etc/systemd/system/timers.target.wants/nextlink-boot-log.timer
-  if snap list authd-msentraid >/dev/null 2>&1; then
-    systemctl disable nextlink-entra-authd.service imaging-firstboot.service >/dev/null 2>&1 || true
-    rm -f /etc/systemd/system/multi-user.target.wants/nextlink-entra-authd.service /etc/systemd/system/multi-user.target.wants/imaging-firstboot.service
+  # Chromium's first-boot installer lives in /opt/linux-encryption-setup too: keep it until done.
+  if snap list authd-msentraid >/dev/null 2>&1 && { snap list chromium >/dev/null 2>&1 || [ ! -f /etc/systemd/system/nextlink-chromium.service ]; }; then
+    systemctl disable nextlink-entra-authd.service nextlink-chromium.service imaging-firstboot.service >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/multi-user.target.wants/nextlink-entra-authd.service /etc/systemd/system/multi-user.target.wants/nextlink-chromium.service /etc/systemd/system/multi-user.target.wants/imaging-firstboot.service
     rm -rf /opt/linux-encryption-setup
   fi
   systemctl daemon-reload >/dev/null 2>&1 || true

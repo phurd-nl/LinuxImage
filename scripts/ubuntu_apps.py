@@ -18,7 +18,7 @@ HOST = "https://192.168.26.106:8092"
 PIN = "sha256//2jFl+1+PP0iTZrp+8/ltxQhVt2Ed+9m9cyuQUGhi5IM="
 # Read by imaging-firstboot.sh for the NextDesk report.
 RESULT = pathlib.Path("/var/lib/linux-encryption-setup/apps-result.json")
-# Apt names in Ubuntu 26.04. Chrome is a deb because it is not in the archive.
+# Apt names in Ubuntu 26.04.
 APT = {
     "firefox": ["firefox"],
     "keepass": ["keepassxc"],
@@ -27,7 +27,6 @@ APT = {
     "dude": ["zenmap"],
 }
 DEB = {
-    "chrome": "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb",
     "earth-pro": "https://dl.google.com/dl/earth/client/current/google-earth-pro-stable_current_amd64.deb",
     "angry-ip": "https://github.com/angryip/ipscan/releases/download/3.12.1/ipscan_3.12.1_amd64.deb",
     # Kept on the imaging host. NOC laptops install these while the cable is connected.
@@ -47,14 +46,13 @@ SKIP = {
     "mobaxterm": "no Linux version; Remmina is installed instead",
     "ubuntu-wsl": "this machine is already Ubuntu",
     "unifi-wifiman": "installed at a user sign-in on Windows",
+    "chrome": "Ubuntu uses Chromium (first-boot snap); Windows keeps Chrome",
 }
 
 
 def image_plan(selected: list[str]) -> dict:
-    """Chrome is always installed. Teams and Outlook open in it."""
-    ids = ["chrome"]
-    ids.extend(selected or [])
-    return plan(ids)
+    """The browser (Chromium) is a first-boot snap, so the plan is just the selection."""
+    return plan(list(selected or []))
 
 
 def plan(selected: list[str]) -> dict:
@@ -235,6 +233,8 @@ def main() -> int:
         inst = subprocess.run(["apt-get", "install", "-y", path], check=False)
         if inst.returncode != 0:
             failed.append(deb["id"])
+        elif deb["id"] == "earth-pro":
+            secure_google_repo("/", "google-earth-pro", "earth")
     wanted = list(body["apt"]) + [deb["id"] for deb in body["debs"]]
     try:
         RESULT.parent.mkdir(parents=True, exist_ok=True)
@@ -245,6 +245,34 @@ def main() -> int:
         print("FAILED " + ",".join(failed))
         return 1
     return 0
+
+
+GOOGLE_KEYRING = "/usr/share/keyrings/google-linux.gpg"
+
+
+def secure_google_repo(root, package: str, path: str) -> None:
+    """Google's .deb adds an http source and trusts its key for every repository (review F04).
+
+    Rewrite the source to https with Signed-By scoped to Google's key, remove the global key,
+    and stop the package's daily cron job from putting the old source back."""
+    from pathlib import Path
+    root = Path(root)
+    trusted = root / "etc/apt/trusted.gpg.d"
+    keys = sorted(trusted.glob("google*.gpg")) if trusted.is_dir() else []
+    ring = root / GOOGLE_KEYRING.lstrip("/")
+    if keys and not ring.exists():
+        ring.parent.mkdir(parents=True, exist_ok=True)
+        ring.write_bytes(keys[0].read_bytes())
+        ring.chmod(0o644)
+    for key in keys:
+        key.unlink()
+    sources = root / "etc/apt/sources.list.d"
+    sources.mkdir(parents=True, exist_ok=True)
+    (sources / f"{package}.list").write_text(
+        f"deb [arch=amd64 signed-by={GOOGLE_KEYRING}] https://dl.google.com/linux/{path}/deb/ stable main\n")
+    default = root / "etc/default" / package
+    default.parent.mkdir(parents=True, exist_ok=True)
+    default.write_text('repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n')
 
 
 def _selected_from_host() -> list[str] | None:

@@ -181,6 +181,43 @@ echo "== Work desktop, OneDrive, OS updates, and driver updates =="
 if [ -f "$INSTALL_ROOT/scripts/ubuntu-desktop.sh" ]; then
   bash "$INSTALL_ROOT/scripts/ubuntu-desktop.sh" || echo "WARN: desktop setup did not finish"
 fi
+
+echo "== Chromium (first boot: snapd is not running in the installer) =="
+if fetch_extra install-chromium.sh "$INSTALL_ROOT/scripts/install-chromium.sh"; then
+  chmod 755 "$INSTALL_ROOT/scripts/install-chromium.sh"
+  cat > /etc/systemd/system/nextlink-chromium.service <<'EOF'
+[Unit]
+Description=Install Chromium and connect it to the vault
+After=snapd.seeded.service network-online.target
+Wants=snapd.seeded.service network-online.target
+ConditionPathExists=!/var/lib/linux-encryption-setup/chromium-installed
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c '/opt/linux-encryption-setup/scripts/install-chromium.sh && mkdir -p /var/lib/linux-encryption-setup && touch /var/lib/linux-encryption-setup/chromium-installed'
+Restart=on-failure
+RestartSec=120
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  mkdir -p /etc/systemd/system/multi-user.target.wants
+  ln -sfn /etc/systemd/system/nextlink-chromium.service /etc/systemd/system/multi-user.target.wants/nextlink-chromium.service
+fi
+
+echo "== Windows-style desktop (taskbar, Start menu, NextDesk wallpaper, shortcuts) =="
+# Its own guardrail checks that sign-in files (PAM, authd, GDM, sudo, polkit) are untouched.
+wl_tar="$(mktemp)"
+if fetch_extra windows-layout.tar.gz "$wl_tar"; then
+  # Kept outside $INSTALL_ROOT (first boot deletes that) so --verify and --rollback stay available.
+  rm -rf /usr/local/lib/nextlink-windows-layout
+  mkdir -p /usr/local/lib/nextlink-windows-layout
+  tar -xzf "$wl_tar" -C /usr/local/lib/nextlink-windows-layout --strip-components=1 \
+    && bash /usr/local/lib/nextlink-windows-layout/windows-layout.sh --install \
+    || echo "WARN: Windows-style desktop did not install; the laptop keeps the stock Ubuntu desktop"
+fi
+rm -f "$wl_tar"
 if ! python3 - << 'PY'
 import json, pathlib, sys
 sys.path.insert(0, "/opt/linux-encryption-setup/scripts")

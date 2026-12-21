@@ -8,8 +8,9 @@ from ubuntu_desktop import (
     OUTLOOK_URL,
     TEAMS_ICON,
     TEAMS_URL,
-    chrome_initial_preferences,
-    chrome_managed_policy,
+    BROWSER_POLICY,
+    browser_managed_policy,
+    default_browser_mimeapps,
     desktop_file,
     firefox_policy,
     dock_defaults,
@@ -27,7 +28,7 @@ def main() -> None:
     dock = dock_defaults()
     assert "dock-position='BOTTOM'" in dock
     assert "extend-height=false" in dock
-    assert "google-chrome.desktop" in dock
+    assert "chromium_chromium.desktop" in dock and "google-chrome" not in dock
     assert "teams-pwa.desktop" in dock
     assert "outlook-pwa.desktop" in dock
     assert "org.gnome.Nautilus.desktop" in dock
@@ -47,14 +48,19 @@ def main() -> None:
     # The launcher must carry that name or GNOME shows a grey cog instead of the icon.
     assert "StartupWMClass=chrome-teams.microsoft.com__-Default" in teams
     assert "StartupWMClass=chrome-outlook.office.com__-Default" in outlook
-    prefs = chrome_initial_preferences()
-    assert "skip_first_run_ui" in prefs
-    policy = chrome_managed_policy()
+    assert "Exec=/snap/bin/chromium " in teams
+    assert BROWSER_POLICY == "/etc/chromium-browser/policies/managed/nextlink.json"
+    mime = default_browser_mimeapps("[Default Applications]\nx-scheme-handler/https=firefox_firefox.desktop\nimage/png=eog.desktop\n")
+    assert "x-scheme-handler/https=chromium_chromium.desktop" in mime and "image/png=eog.desktop" in mime
+    assert "firefox_firefox.desktop" not in mime and mime.count("[Default Applications]") == 1
+    policy = browser_managed_policy()
     assert "PromotionalTabsEnabled" in policy
     assert '"SafeBrowsingProtectionLevel": 2' in policy and '"BrowserGuestModeEnabled": false' in policy
     assert '"HttpsOnlyMode": "force_enabled"' in policy
     assert '"DnsOverHttpsMode": "off"' in policy
     assert '"DefaultPopupsSetting": 2' in policy
+    updates = update_policy("resolute")
+    assert '"Google LLC:stable";' in updates and "wazuh" not in updates.lower()
     firefox = firefox_policy()
     assert '"DisableTelemetry": true' in firefox
     assert '"HTTPSOnlyMode": "enabled"' in firefox

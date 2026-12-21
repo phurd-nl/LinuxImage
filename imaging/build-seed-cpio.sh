@@ -53,11 +53,15 @@ for f in \
   scripts/setup-wifi.sh \
   scripts/setup-entra-authd.sh \
   scripts/install-windows-agents.sh \
+  scripts/install-chromium.sh \
   scripts/harden-image-baseline.sh \
   scripts/setup-timeshift.sh \
   scripts/verify-security.sh
 do
     install -m 755 "$repo/$f" "$nc/extras/$(basename "$f")"
 done
+# The Windows-style desktop is a folder, so it travels as one tarball.
+bash "$repo/scripts/pack-windows-layout.sh" "$nc/extras/windows-layout.tar.gz"
+chmod 644 "$nc/extras/windows-layout.tar.gz"
 rm -rf "$work"
 echo "seed rebuilt: $nc/seed.cpio"

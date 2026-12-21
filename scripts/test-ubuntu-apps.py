@@ -11,13 +11,24 @@ from ubuntu_apps import apps_from_file, decision_queries, image_plan, plan, seri
 def main() -> None:
     body = plan(["chrome", "firefox", "putty", "unifi-vpn", "winscp", "nope"])
     assert body["apt"] == ["firefox", "putty-tools"], body
-    assert body["debs"] == [
-        {"id": "chrome", "url": "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"}
-    ]
+    assert body["debs"] == []
     skipped = {row["id"] for row in body["skipped"]}
-    assert skipped == {"unifi-vpn", "winscp", "nope"}, skipped
-    always = image_plan([])
-    assert always["debs"][0]["id"] == "chrome"
+    assert skipped == {"chrome", "unifi-vpn", "winscp", "nope"}, skipped
+    # Chromium comes from the first-boot snap, so nothing is forced in.
+    assert image_plan([]) == {"apt": [], "debs": [], "skipped": []}
+    from ubuntu_apps import GOOGLE_KEYRING, secure_google_repo
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "etc/apt/trusted.gpg.d").mkdir(parents=True)
+        (root / "etc/apt/trusted.gpg.d/google-earth.gpg").write_bytes(b"KEY")
+        (root / "etc/apt/sources.list.d").mkdir(parents=True)
+        (root / "etc/apt/sources.list.d/google-earth-pro.list").write_text("deb [arch=amd64] http://dl.google.com/linux/earth/deb/ stable main\n")
+        secure_google_repo(root, "google-earth-pro", "earth")
+        src = (root / "etc/apt/sources.list.d/google-earth-pro.list").read_text()
+        assert src.startswith("deb [arch=amd64 signed-by=/usr/share/keyrings/google-linux.gpg] https://"), src
+        assert not list((root / "etc/apt/trusted.gpg.d").glob("google*"))
+        assert (root / GOOGLE_KEYRING.lstrip("/")).read_bytes() == b"KEY"
+        assert 'repo_add_once="false"' in (root / "etc/default/google-earth-pro").read_text()
     earth = plan(["earth-pro"])
     assert earth["debs"][0]["id"] == "earth-pro"
     noc = plan(["tabby", "vantage-alpha"])

@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ubuntu_desktop import CHROME, FILES, ONEDRIVE, OUTLOOK, TEAMS  # noqa: E402
+from ubuntu_desktop import BROWSER, FILES, ONEDRIVE, OUTLOOK, TEAMS  # noqa: E402
 import desktop_art as art  # noqa: E402
 from desktop_art import start_icon_svg, wallpaper_svg  # noqa: E402,F401
 
@@ -80,7 +80,7 @@ GUARDED = [
     "etc/dconf/profile",  # not gdm.d/01-entra-login: GDM PostLogin rewrites its banner
 ]
 
-PINNED = [CHROME, TEAMS, OUTLOOK, ONEDRIVE, FILES,
+PINNED = [BROWSER, TEAMS, OUTLOOK, ONEDRIVE, FILES,
           "org.gnome.Ptyxis.desktop", "remmina.desktop", "org.gnome.Settings.desktop"]
 
 

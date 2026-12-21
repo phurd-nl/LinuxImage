@@ -9,7 +9,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 apps="$here"
 
 apt-get update -qq || log "apt update failed"
-apt-get install -y google-chrome-stable unattended-upgrades ubuntu-drivers-common fwupd nautilus \
+# The browser is Chromium, a snap: snapd is not running here, so install-chromium.sh adds it at first boot.
+apt-get install -y unattended-upgrades ubuntu-drivers-common fwupd nautilus \
   || apt-get install -y unattended-upgrades ubuntu-drivers-common fwupd || log "base packages incomplete"
 apt-get install -y nautilus || log "Files was not installed"
 # OneDrive is the Microsoft 365 account in Settings, shown in Files by the gvfs backend.
@@ -28,8 +29,8 @@ python3 - "$here" << 'PY'
 import pathlib, sys
 sys.path.insert(0, sys.argv[1])
 from ubuntu_desktop import (
-    OUTLOOK_ICON, OUTLOOK_URL, TEAMS_ICON, TEAMS_URL,
-    chrome_initial_preferences, chrome_managed_policy, desktop_file,
+    BROWSER_POLICY, OUTLOOK_ICON, OUTLOOK_URL, TEAMS_ICON, TEAMS_URL,
+    browser_managed_policy, default_browser_mimeapps, desktop_file,
     firefox_policy, onedrive_account_autostart, onedrive_connect_script, onedrive_desktop_file,
     session_defaults, skip_new_laptop_questions, update_policy,
 )
@@ -58,12 +59,11 @@ profile = root / "etc/dconf/profile"
 profile.mkdir(parents=True, exist_ok=True)
 (profile / "user").write_text("user-db:user\nsystem-db:local\n")
 
-chrome = root / "etc/opt/chrome"
-chrome.mkdir(parents=True, exist_ok=True)
-(chrome / "initial_preferences").write_text(chrome_initial_preferences())
-managed = chrome / "policies/managed"
-managed.mkdir(parents=True, exist_ok=True)
-(managed / "nextlink.json").write_text(chrome_managed_policy())
+policy = root / BROWSER_POLICY.lstrip("/")
+policy.parent.mkdir(parents=True, exist_ok=True)
+policy.write_text(browser_managed_policy())
+mime = root / "etc/xdg/mimeapps.list"
+mime.write_text(default_browser_mimeapps(mime.read_text() if mime.is_file() else ""))
 firefox = root / "etc/firefox/policies"
 firefox.mkdir(parents=True, exist_ok=True)
 (firefox / "policies.json").write_text(firefox_policy())

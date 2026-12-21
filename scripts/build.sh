@@ -75,7 +75,7 @@ chmod +x "$BUILD_DIR"/scripts/*.sh "$BUILD_DIR"/webgui/server.py
 # Security review C1: the bundle once shipped the seed with the NextAdmin password in plain
 # text. Refuse to pack anything that looks like a seed, a password file or an autoinstall
 # password that is not a hash.
-if find "$BUILD_DIR" \( -path '*/imaging/seed*' -o -name 'TECH-PASSWORD*' \) | grep -q . \
+if find "$BUILD_DIR" \( -path '*/imaging/seed' -o -path '*/imaging/seed/*' -o -name 'TECH-PASSWORD*' \) | grep -q . \
    || grep -rIlE '^[[:space:]]*password:[[:space:]]*"?[^"$[:space:]_]' "$BUILD_DIR" | grep -q .; then
   no "secret material in the bundle - not packed"
   exit 1

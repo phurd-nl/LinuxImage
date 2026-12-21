@@ -34,9 +34,10 @@ mkdir -p "$EXTRAS"
 if [ "$user_data_only" -eq 0 ]; then
   cp "$REPO/build/linux-encryption-setup.tar.gz" "$EXTRAS/"
   cp "$REPO/imaging/late-install-linux-encryption.sh" "$EXTRAS/"
-  for extra in ubuntu_apps.py ubuntu_desktop.py ubuntu-desktop.sh setup-entra-authd.sh install-windows-agents.sh; do
+  for extra in ubuntu_apps.py ubuntu_desktop.py ubuntu-desktop.sh setup-entra-authd.sh install-windows-agents.sh install-chromium.sh; do
     cp "$REPO/scripts/$extra" "$EXTRAS/"
   done
+  bash "$REPO/scripts/pack-windows-layout.sh" "$EXTRAS/windows-layout.tar.gz"
   mkdir -p "$EXTRAS/icons"
   cp "$REPO/imaging/icons/"*.png "$EXTRAS/icons/"
   chmod 755 "$EXTRAS/late-install-linux-encryption.sh" "$EXTRAS/ubuntu-desktop.sh" "$EXTRAS/setup-entra-authd.sh" "$EXTRAS/install-windows-agents.sh"
