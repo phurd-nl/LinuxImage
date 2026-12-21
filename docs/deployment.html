@@ -734,6 +734,19 @@
           <li>The dock sits at the bottom, short and centered, from a system dconf default. It is not on the left.</li>
           <li>Teams opens <code>https://teams.microsoft.com</code> as an app window. Outlook opens <code>https://outlook.office.com</code>. Both are pinned.</li>
           <li>The OneDrive package is installed with the public client id only. The sync token is created when that employee signs in. A client secret is not copied onto the laptop.</li>
+          <li>OneDrive syncs four folders only: Desktop, Documents, Pictures, and Videos. Nothing else in the employee's OneDrive is downloaded. The list is <code>~/.config/onedrive/sync_list</code>, copied from <code>/etc/skel</code>.</li>
+          <li>The employee clicks the OneDrive icon and signs in once. After the first complete sync, their local files move into <code>~/OneDrive</code> and the four folders open from there. If a name is already taken, both files are kept and the local one is renamed “(from this laptop)”. They sign out and back in to finish. If the first sync fails, nothing moves, and clicking the icon tries again.</li>
+          <li>Temporary and partly downloaded files are skipped: <code>~*</code>, <code>.~*</code>, <code>*.tmp</code>, <code>*.swp</code>, <code>*.partial</code>, <code>*.crdownload</code>, <code>*.part</code>. There is no file size limit. To add one, set <code>skip_size</code> (in MB) in <code>/etc/skel/.config/onedrive/config</code> on the image.</li>
+          <li>Changing <code>sync_list</code> or <code>skip_file</code> on a laptop that already syncs stops the client until someone runs <code>onedrive --sync --resync</code> once. New images do not need it.</li>
+          <li>Before publishing an image, check on one test laptop with a test account:
+            <ol>
+              <li>Only the four folders download. A file elsewhere in OneDrive does not.</li>
+              <li>Creating, editing, and deleting a file works in both directions.</li>
+              <li>An edit made offline uploads after reconnecting.</li>
+              <li>Desktop files show on the Ubuntu desktop, and sync resumes after a reboot.</li>
+              <li>The monitor runs for a day without the “Could not resolve hostname” hang.</li>
+            </ol>
+          </li>
           <li>Anything the checklist leaves unchecked is not installed.</li>
         </ul>
       </section>
