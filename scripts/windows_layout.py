@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Windows-style layout for the Ubuntu 26.04 image (prototype).
 
-Bottom taskbar (Dash to Panel) with a centred Start menu (ArcMenu "11" layout),
+Bottom taskbar (Dash to Panel) with a left-aligned Start menu (ArcMenu "windows" layout),
 Wi-Fi/sound/battery and the clock at the bottom right, our own wallpaper on the
 desktop, the lock screen (GNOME blurs the desktop background) and the login screen.
 
@@ -52,9 +52,11 @@ START_ICON = "/usr/share/icons/hicolor/scalable/apps/nextlink-start.svg"
 LOGIN_LOGO = f"{ASSETS}/nextlink-login-logo.svg"
 
 # Our own extension: Ctrl+Alt+Shift+P sends a penguin across the screen. Source is in
-# imaging/extensions/<uuid>/ (reviewed in the repo); the frames are drawn by desktop_art.
+# imaging/extensions/<uuid>/ (reviewed in the repo), frames included.
 PENGUIN = "nextlink-penguin@nextlink"
 PENGUIN_SHORTCUT = "<Control><Alt><Shift>p"
+# Six 512x512 poses cut from NextDesk-4K/Handoff/animation/penguin.png (3x2 sheet).
+PENGUIN_FRAMES = ("walk-1", "walk-2", "walk-3", "front", "wave", "blink")
 PENGUIN_IMPORTS = {"gi://Clutter", "gi://Gio", "gi://GLib", "gi://Meta", "gi://Shell", "gi://St",
                    "resource:///org/gnome/shell/ui/main.js",
                    "resource:///org/gnome/shell/extensions/extension.js"}
@@ -83,13 +85,13 @@ def user_session_only(metadata: dict) -> bool:
 
 
 def _element_positions() -> list[dict]:
-    # Order is the order on screen. Centred group: Start button (leftBox, where ArcMenu
+    # Order is the order on screen. Left group: Start button (leftBox, where ArcMenu
     # puts it) then the app icons. Bottom right: tray, Wi-Fi/sound/battery, clock, peek.
     return [
         {"element": "showAppsButton", "visible": False, "position": "stackedTL"},
         {"element": "activitiesButton", "visible": False, "position": "stackedTL"},
-        {"element": "leftBox", "visible": True, "position": "centerMonitor"},
-        {"element": "taskbar", "visible": True, "position": "centerMonitor"},
+        {"element": "leftBox", "visible": True, "position": "stackedTL"},
+        {"element": "taskbar", "visible": True, "position": "stackedTL"},
         {"element": "centerBox", "visible": True, "position": "stackedBR"},
         {"element": "rightBox", "visible": True, "position": "stackedBR"},
         {"element": "systemMenu", "visible": True, "position": "stackedBR"},
@@ -149,7 +151,7 @@ hide-overview-on-startup=true
 extension-version={dtp_version}
 
 [org/gnome/shell/extensions/arcmenu]
-menu-layout='11'
+menu-layout='windows'
 position-in-panel='Left'
 menu-button-appearance='Icon'
 menu-button-icon='{START_ICON}'
@@ -157,7 +159,8 @@ menu-button-icon-size=30
 arcmenu-hotkey=['Super_L']
 arcmenu-hotkey-overlay-key-enabled=true
 pinned-apps=[{pinned}]
-eleven-show-frequent-apps=true
+windows-show-frequent-apps=true
+windows-show-pinned-apps=true
 search-provider-recent-files=true
 update-notifier-project-version=999
 
@@ -175,7 +178,7 @@ enable-tiling-popup=true
 [org/gnome/desktop/interface]
 accent-color='blue'
 gtk-theme='Yaru-blue-dark'
-icon-theme='Yaru-blue'
+icon-theme='Nextlink-Blue'
 font-name='Inter 10.5'
 document-font-name='Inter 11'
 enable-hot-corners=false
@@ -289,10 +292,30 @@ def write_files(root, vendor: Path) -> list[str]:
     put(WALLPAPER_LIGHT, wallpaper_svg(dark=False))
     put(WALLPAPER_DARK, wallpaper_svg(dark=True))
     put(START_ICON, start_icon_svg())
+    theme = "/usr/share/icons/Nextlink-Blue"
+    put(f"{theme}/index.theme", """[Icon Theme]
+Name=Nextlink Blue
+Inherits=Yaru-blue,Yaru,Adwaita,hicolor
+Directories=scalable/apps,scalable/places
+
+[scalable/apps]
+Size=48
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Applications
+
+[scalable/places]
+Size=48
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Places
+""")
+    put(f"{theme}/scalable/apps/org.gnome.Nautilus.svg", art.folder_svg())
+    put(f"{theme}/scalable/places/folder.svg", art.folder_svg())
     put(LOGIN_LOGO, art.login_logo_svg())
-    put(LOGIN_BACKGROUND, art.wallpaper_svg(dark=True, wordmark_corner=False))
-    for pose in art.PENGUIN_POSES:
-        put(f"/usr/share/gnome-shell/extensions/{PENGUIN}/frames/{pose}.svg", art.penguin_frame(pose))
+    put(LOGIN_BACKGROUND, art.wallpaper_svg(dark=True, branded=False))
     put(f"etc/dconf/db/local.d/{DCONF_NAME}", user_defaults())
     put(f"etc/dconf/db/local.d/locks/{DCONF_NAME}", locks())
     put(f"etc/dconf/db/gdm.d/{GDM_NAME}", gdm_defaults())

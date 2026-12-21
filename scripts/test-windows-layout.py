@@ -70,7 +70,10 @@ def test_dconf_values_parse_with_real_schemas(tmp: Path, schemadirs: dict) -> No
     system = Path("/usr/share/glib-2.0/schemas")
 
     arc = schemadirs["arcmenu@arcmenu.com"]
-    assert gsettings(profile, arc, "org.gnome.shell.extensions.arcmenu", "menu-layout") == "'11'"
+    assert gsettings(profile, arc, "org.gnome.shell.extensions.arcmenu", "menu-layout") == "'windows'"
+    for key in ("windows-show-frequent-apps", "windows-show-pinned-apps"):
+        assert gsettings(profile, arc, "org.gnome.shell.extensions.arcmenu", key) == "true"
+    assert gsettings(profile, system, "org.gnome.desktop.interface", "icon-theme") == "'Nextlink-Blue'"
     pinned = gsettings(profile, arc, "org.gnome.shell.extensions.arcmenu", "pinned-apps")
     assert "teams-pwa.desktop" in pinned and "org.gnome.Settings.desktop" in pinned
     assert gsettings(profile, arc, "org.gnome.shell.extensions.arcmenu", "menu-button-icon") == f"'{wl.START_ICON}'"
@@ -79,9 +82,10 @@ def test_dconf_values_parse_with_real_schemas(tmp: Path, schemadirs: dict) -> No
     positions = json.loads(eval(gsettings(profile, dtp, "org.gnome.shell.extensions.dash-to-panel",
                                           "panel-element-positions")))
     for monitor in ("0", "1", "2", "3"):
+        assert [p["element"] for p in positions[monitor] if p["visible"]][:2] == ["leftBox", "taskbar"]
         row = {p["element"]: p for p in positions[monitor]}
-        assert row["taskbar"]["position"] == "centerMonitor"
-        assert row["leftBox"]["position"] == "centerMonitor"  # the Start button sits beside the apps
+        assert row["taskbar"]["position"] == "stackedTL"
+        assert row["leftBox"]["position"] == "stackedTL"  # the Start button sits beside the apps
         # Wi-Fi, sound and battery, then the clock, at the bottom right like Windows.
         names = [p["element"] for p in positions[monitor]]
         assert names.index("systemMenu") < names.index("dateMenu") < names.index("desktopButton")
@@ -210,32 +214,47 @@ def test_nextlink_art() -> None:
     import xml.etree.ElementTree as ET
     import desktop_art as art
     pictures = {"dark": art.wallpaper_svg(True), "light": art.wallpaper_svg(False),
-                "start": art.start_icon_svg(), "logo": art.login_logo_svg(),
-                **{p: art.penguin_frame(p) for p in art.PENGUIN_POSES}}
+                "start": art.start_icon_svg(), "folder": art.folder_svg(), "logo": art.login_logo_svg()}
     for name, svg in pictures.items():
         ET.fromstring(svg)  # well-formed
         assert "<image" not in svg and "href=" not in svg, f"{name} links an outside picture"
-    for name in ("dark", "light", "start", "logo"):
-        assert art.GOLD in pictures[name], name
-    assert art.BLUE in pictures["dark"]
-    assert art.WORDMARK_LINK in pictures["dark"] and art.WORDMARK_LINK not in art.wallpaper_svg(True, wordmark_corner=False)
-    assert art.MARK_PATHS in pictures["start"] and art.MARK_PATHS in pictures["logo"]
-    # The hidden penguin: there, small, and dim.
-    root = ET.fromstring(pictures["dark"])
-    peek = [e for e in root.iter() if e.get("id") == "peeking-penguin"]
-    assert len(peek) == 1 and float(peek[0].get("opacity")) <= art.PENGUIN_HIDDEN_MAX_OPACITY
-    head = next(e for e in peek[0] if e.tag.endswith("ellipse"))
-    assert float(head.get("ry")) * 2 <= 0.035 * 2160
-    # It is drawn before the mark, so the mark covers half of it.
-    svg = pictures["dark"]
-    assert svg.index('id="peeking-penguin"') < svg.rindex(art.MARK_PATHS)
-    assert pictures["left"] != pictures["right"] and "M47 52 q6 5" in pictures["blink"]
+    assert art.GOLD in pictures["dark"] and art.GOLD in pictures["logo"]
+    assert art.MARK_PATHS not in pictures["start"] and art.MARK_PATHS in pictures["logo"]
+    assert len(ET.fromstring(pictures["start"])) == 9
+    for name in ("dark", "light"):
+        root = ET.fromstring(pictures[name])
+        assert (root.get("width"), root.get("height")) == ("3840", "2160")
+        assert root.find(".//*[@id='NextDesk']") is not None
+        assert "penguin" not in pictures[name] and art.WORDMARK_LINK not in pictures[name]
+    assert art.MARK_PATHS not in art.wallpaper_svg(branded=False)
+    assert pictures["dark"] == art.wallpaper_svg()
+    # The penguin's frames ship with the extension: six transparent 512x512 PNGs.
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf
+    for pose in wl.PENGUIN_FRAMES:
+        pb = GdkPixbuf.Pixbuf.new_from_file(str(VENDOR / wl.PENGUIN / "frames" / f"{pose}.png"))
+        assert (pb.get_width(), pb.get_height(), pb.get_has_alpha()) == (512, 512, True), pose
+        corner = pb.get_pixels()[3]
+        assert corner == 0, f"{pose} has no transparent background"
+    js = (VENDOR / wl.PENGUIN / "extension.js").read_text()
+    for pose in wl.PENGUIN_FRAMES:
+        assert f"'{pose}'" in js, pose
+    for needed in ("Patrick Hurd", "enable-animations", "monitors-changed", "reactive: false"):
+        assert needed in js, needed
 
 
 def test_assets_and_installer() -> None:
     for svg in (wl.wallpaper_svg(dark=False), wl.wallpaper_svg(dark=True), wl.start_icon_svg()):
         assert svg.startswith("<svg") and svg.rstrip().endswith("</svg>")
     assert wl.wallpaper_svg(dark=False) != wl.wallpaper_svg(dark=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        owned = wl.write_files(root, VENDOR)
+        for path in ("/usr/share/icons/Nextlink-Blue/index.theme",
+                     "/usr/share/icons/Nextlink-Blue/scalable/apps/org.gnome.Nautilus.svg",
+                     "/usr/share/icons/Nextlink-Blue/scalable/places/folder.svg"):
+            assert path in owned and (root / path.lstrip("/")).is_file()
     shell = (HERE / "windows-layout.sh").read_text()
     for mode in ("--install", "--rollback", "--verify"):
         assert mode in shell

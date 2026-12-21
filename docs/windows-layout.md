@@ -7,18 +7,18 @@ Run it by hand on a test VM. Fold it into the image only after the checklist bel
 |---|---|---|---|
 | ![desktop](images/windows-layout-desktop.png) | ![start](images/windows-layout-start-menu.png) | ![login](images/windows-layout-login-screen.png) | ![penguin](images/windows-layout-penguin.png) |
 
-The screenshots come from `scripts/preview-windows-layout.sh`, which runs a headless GNOME Shell 50 with the real extensions and settings.
+The screenshots are from the 4K preview (3840×2160 at 100%, so the UI looks small). To preview the current layout in 4K, run `bash scripts/preview-windows-layout.sh build/preview-4k 3840x2160`. The screenshots come from `scripts/preview-windows-layout.sh`, which runs a headless GNOME Shell 50 with the real extensions and settings.
 The pinned apps on a real image also include Chrome, Teams, Outlook, OneDrive and Remmina.
 The login screenshot shows the background and logo only. The preview has no GDM daemon, so the sign-in box isn't drawn.
 
 ## What it does
-- **Taskbar:** Dash to Panel v74, bottom, 48 px, centred. The Start button sits beside the app icons. The tray, Wi-Fi, sound and battery, the clock, and show-desktop are at the bottom right.
-- **Start menu:** ArcMenu v74 with its `11` layout. It has search, pinned apps, *All Apps* with frequent apps, and the user, Files, Settings and power buttons. Super opens it.
+- **Taskbar:** Dash to Panel v74, bottom, 48 logical pixels, left-aligned. The Start button sits beside the app icons. The tray, Wi-Fi, sound and battery, the clock, and show-desktop are at the bottom right.
+- **Start menu:** ArcMenu v74 with its `windows` layout. It has search, an app list, frequent apps, pinned apps and power controls. Super opens it.
 - **Ubuntu Dock:** disabled through `disabled-extensions`, never uninstalled. It's part of `gnome-shell-ubuntu-extensions`.
 - **Look:**
   - Yaru blue (dark), blue accent, Inter font.
-  - The Nextlink wallpaper (`scripts/desktop_art.py`): layered blue folds over charcoal, gold rim light, and the official N mark, plus a small wordmark in the corner.
-  - The Start button is the official gold N mark. The login screen shows the full Nextlink logo.
+  - The 3840 × 2160 SVG wallpaper uses blue data streams with a centered NextDesk wordmark. Login uses a separate background without the center lettering.
+  - The Start button uses nine blue tiles. Nextlink Blue adds a yellow Files launcher and folder icon and inherits the other icons from Yaru blue. The login screen shows the full Nextlink logo.
   - All artwork is drawn in code from the company's own logo paths. Nothing comes from Microsoft or stock libraries.
 - **Taskbar polish:**
   - a short dash under the focused app and dots under the others
@@ -28,9 +28,15 @@ The login screenshot shows the background and logo only. The preview has no GDM 
 - **Desktop icons:** Trash at the top left. No Home icon.
 - **Snap popup:** on, from Tiling Assistant.
 - **Easter eggs:**
-  - A dim penguin peeks from behind the right edge of the N on the wallpaper.
-  - **Ctrl+Alt+Shift+P** sends a penguin waddling across the bottom of the screen. It stops, blinks and waves, then walks off.
-    - It's our own extension, `imaging/extensions/nextlink-penguin@nextlink`, about 120 lines, user session only.
+  - The penguin stays hidden until the shortcut is pressed.
+  - **Ctrl+Alt+Shift+P** plays an 11-second scene:
+    1. A scarfed penguin waddles to the middle of the screen above the taskbar (3.7 s).
+    2. It faces you, waves and blinks. A bubble says "Built by **Patrick Hurd**", with the name in gold, while blue and gold fireworks go off behind it.
+    3. It walks off to the right (7.3 s to 11 s).
+    - It's silent.
+    - It's our own extension, `imaging/extensions/nextlink-penguin@nextlink`, user session only.
+    - The six 512×512 poses ship in `frames/`. They're cut from the handoff's `penguin.png`.
+    - It's cancelled on lock, on disable and when monitors change.
     - It only draws a picture that clicks pass through, and the installer checks its imports.
     - It's skipped when "Reduce animation" is on.
     - Clear `walk-shortcut` to turn it off.

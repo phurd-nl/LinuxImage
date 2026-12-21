@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Nextlink artwork for the Windows-style desktop: wallpaper, Start button, login logo, penguin.
+"""Nextlink artwork for the Windows-style desktop: wallpaper, Start button, Files icon, login logo.
 
 Every picture here is drawn in code, so nothing is copied from Microsoft or a stock library.
 The Nextlink mark and wordmark paths are the company's own logo, taken unchanged from
-NextApp/frontend/public/assets/Nextlink_logo_wide_dark.svg. The penguin is our own drawing
-(simple shapes), not the Tux artwork.
+NextApp/frontend/public/assets/Nextlink_logo_wide_dark.svg. The penguin easter egg is
+artwork (PNG frames) shipped with imaging/extensions/nextlink-penguin@nextlink.
 """
 from __future__ import annotations
 
 GOLD = "#FAA21B"
-BLUE = "#1D5BD6"
-GREY = "#6D7070"
-CHARCOAL = ("#0E1014", "#161A21")
 
 # The official mark: a gold disc with the N cut out. Logo viewBox units, mark at 0..37.
 MARK_PATHS = (
@@ -37,10 +34,6 @@ WORDMARK_LINK = (
 )
 WORDMARK_W, WORDMARK_H = 212.336, 37.067
 
-# Hidden penguin: low contrast on purpose. Tests hold it under these.
-PENGUIN_HIDDEN_MAX_OPACITY = 0.45
-
-
 def mark(x: float, y: float, size: float, fill: str = GOLD, extra: str = "") -> str:
     s = size / MARK_SIZE
     return f'<g transform="translate({x:.1f} {y:.1f}) scale({s:.4f})" fill="{fill}" {extra}>{MARK_PATHS}</g>'
@@ -52,133 +45,120 @@ def wordmark(x: float, y: float, width: float, gold: str = GOLD, link: str = "#F
             f'<g fill="{gold}">{MARK_PATHS}{WORDMARK_GOLD}</g><g fill="{link}">{WORDMARK_LINK}</g></g>')
 
 
-def _hidden_penguin(cx: float, cy: float, h: float) -> str:
-    """Just a head, eyes and beak, meant to sit half behind the mark. About h px tall."""
-    r = h / 2
-    return (
-        f'<g id="peeking-penguin" opacity="{PENGUIN_HIDDEN_MAX_OPACITY}">'
-        f'<ellipse cx="{cx}" cy="{cy}" rx="{r * 0.92:.1f}" ry="{r:.1f}" fill="#05070A"/>'
-        f'<ellipse cx="{cx + r * 0.18:.1f}" cy="{cy + r * 0.22:.1f}" rx="{r * 0.55:.1f}" ry="{r * 0.6:.1f}" fill="#2A2F38"/>'
-        f'<circle cx="{cx + r * 0.05:.1f}" cy="{cy - r * 0.22:.1f}" r="{r * 0.17:.1f}" fill="#C9CED6"/>'
-        f'<circle cx="{cx + r * 0.45:.1f}" cy="{cy - r * 0.22:.1f}" r="{r * 0.17:.1f}" fill="#C9CED6"/>'
-        f'<circle cx="{cx + r * 0.1:.1f}" cy="{cy - r * 0.2:.1f}" r="{r * 0.08:.1f}" fill="#05070A"/>'
-        f'<circle cx="{cx + r * 0.5:.1f}" cy="{cy - r * 0.2:.1f}" r="{r * 0.08:.1f}" fill="#05070A"/>'
-        f'<path d="M {cx + r * 0.12:.1f} {cy + r * 0.05:.1f} L {cx + r * 0.38:.1f} {cy + r * 0.05:.1f} '
-        f'L {cx + r * 0.25:.1f} {cy + r * 0.3:.1f} Z" fill="{GOLD}"/>'
-        '</g>'
-    )
+def nextdesk_wordmark(dark: bool) -> str:
+    """Centered NextDesk lockup. Custom lettering based on the supplied reference."""
+    white = "#F4F8FF" if dark else "#102744"
+    gold = GOLD if dark else "#C66700"
+    e = "M4 11H18C19 4 15 0 9 0C3 0 0 4 0 9.5S4 19 10 19Q15 19 18 16L15 13Q10 17 6 14Q5 13 4 11ZM5 8Q5 4 9 4T14 8Z"
+    return (f'<g id="NextDesk" transform="translate(1570 1002) scale(4)" fill-rule="evenodd">'
+            f'{mark(0, 0, 39, gold)}<g fill="{gold}">'
+            f'<path transform="translate(42 14)" d="{e}"/>'
+            '<path d="M61 14H67L71 20L75 14H81L74 23L81 33H75L71 27L67 33H61L68 23Z"/>'
+            '<path d="M84 9H89V14H94V18H89V26Q89 30 94 28V32Q84 35 84 27V18H81V14H84Z"/></g>'
+            f'<g fill="{white}"><path d="M96 8H105C122 8 122 33 105 33H96ZM101 13V28H105C115 28 115 13 105 13Z"/>'
+            f'<path transform="translate(119 14)" d="{e}"/>'
+            '<path d="M154 16L152 20C145 15 140 20 147 21C160 23 154 39 138 31L140 27C148 32 154 27 146 25C132 22 140 8 154 16Z"/>'
+            '<path d="M157 8H162V22L169 14H175L167 23L175 33H169L163.5 26L162 28V33H157Z"/></g></g>')
 
 
-def wallpaper_svg(dark: bool = True, wordmark_corner: bool = True) -> str:
-    """Layered blue folds over charcoal, lit in gold from the upper right, with the Nextlink mark.
+def wallpaper_svg(dark: bool = True, branded: bool = True) -> str:
+    """Native UHD artwork. Draw the digits as strokes to avoid font dependencies."""
+    from random import Random
+    rng = Random(41027)
+    base, mid, peak = ("#040911", "#06182F", "#09517B") if dark else ("#F5FAFF", "#D9EBFF", "#83C4EB")
+    colors = ("#086CF9", "#099FFA", "#1ACFFF", "#8DEBFF") if dark else ("#225CB8", "#238AC5", "#0874A8", "#FFFFFF")
+    out = [f'''<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<defs>
+<radialGradient id="sky" cx=".91" cy=".46" r=".78">
+<stop stop-color="{peak}"/><stop offset=".48" stop-color="{mid}"/><stop offset="1" stop-color="{base}"/>
+</radialGradient>
+<radialGradient id="beam"><stop stop-color="{colors[3]}"/><stop offset=".09" stop-color="{colors[2]}" stop-opacity=".8"/>
+<stop offset=".38" stop-color="{colors[1]}" stop-opacity=".35"/><stop offset="1" stop-color="{colors[0]}" stop-opacity="0"/></radialGradient>
+<radialGradient id="shade"><stop stop-color="{base}"/><stop offset=".43" stop-color="{base}" stop-opacity=".94"/>
+<stop offset="1" stop-color="{base}" stop-opacity="0"/></radialGradient>
+<filter id="depth" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs><rect width="3840" height="2160" fill="url(#sky)"/>''']
 
-    3840x2160, scales to any screen. The mark floats right of centre (clear of a centred Start
-    menu) and a penguin peeks out from behind its lower-right edge.
-    """
-    W, H = 3840, 2160
-    if dark:
-        base = ("#0E1117", "#122247")
-        folds = (("#071737", "#0E2C69", 1.0), ("#0A2355", "#15409A", 1.0), ("#0F3478", BLUE, 1.0),
-                 ("#174AA8", "#3471DE", 1.0))
-        rim, glow, word_link, word_op = GOLD, GOLD, "#FFFFFF", 0.55
-    else:
-        base = ("#F4F1EC", "#E9E4DC")
-        folds = (("#BCD0F4", "#9BB9F0", 0.9), ("#8FB1F0", "#5F8FEA", 0.9), ("#4F84E6", BLUE, 0.88),
-                 ("#2A64D8", "#1A4FB8", 0.85))
-        rim, glow, word_link, word_op = GOLD, "#FFD48A", GREY, 0.75
-    # Each fold: a long S-curve from bottom left up to the right. Later folds sit in front.
-    curves = (
-        "M -300 1500 C 500 1150, 1250 1700, 2050 1050 S 3300 250, 4200 420",
-        "M -300 1720 C 650 1380, 1450 1900, 2300 1300 S 3450 650, 4200 820",
-        "M -300 1960 C 800 1650, 1650 2080, 2550 1580 S 3600 1080, 4200 1220",
-        "M -300 2200 C 950 1950, 1850 2250, 2800 1900 S 3750 1500, 4200 1640",
-    )
-    defs = [
-        f'<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{base[0]}"/>'
-        f'<stop offset="1" stop-color="{base[1]}"/></linearGradient>',
-        f'<radialGradient id="glow" cx="0.78" cy="0.18" r="0.6"><stop offset="0" stop-color="{glow}" stop-opacity="{0.22 if dark else 0.35}"/>'
-        f'<stop offset="0.5" stop-color="{glow}" stop-opacity="{0.06 if dark else 0.1}"/><stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient>',
-        '<filter id="shadow" x="-10%" y="-10%" width="120%" height="140%"><feGaussianBlur stdDeviation="40"/></filter>',
-        '<filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="2.5"/></filter>',
-        '<filter id="halo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter>',
-    ]
-    body = [f'<rect width="{W}" height="{H}" fill="url(#bg)"/>', f'<rect width="{W}" height="{H}" fill="url(#glow)"/>']
-    for i, (curve, (c0, c1, op)) in enumerate(zip(curves, folds)):
-        defs.append(f'<linearGradient id="f{i}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="{c0}"/>'
-                    f'<stop offset="0.6" stop-color="{c1}"/><stop offset="1" stop-color="{c0}"/></linearGradient>')
-        area = f"{curve} L 4200 2500 L -300 2500 Z"
-        body.append(f'<path d="{area}" fill="#000" opacity="{0.45 if dark else 0.18}" filter="url(#shadow)" transform="translate(0 -30)"/>')
-        body.append(f'<path d="{area}" fill="url(#f{i})" opacity="{op}" filter="url(#soft)"/>')
-        # Gold rim light along the top edge of each fold, strongest on the right.
-        defs.append(f'<linearGradient id="r{i}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{rim}" stop-opacity="0"/>'
-                    f'<stop offset="0.55" stop-color="{rim}" stop-opacity="{0.10 + 0.05 * i:.2f}"/>'
-                    f'<stop offset="1" stop-color="{rim}" stop-opacity="{0.45 if dark else 0.55}"/></linearGradient>')
-        body.append(f'<path d="{curve}" fill="none" stroke="url(#r{i})" stroke-width="{5 - i}" stroke-linecap="round"/>')
-    # The mark, right of centre, with a soft gold halo behind it and the penguin peeking out.
-    mx, my, ms = 2780, 520, 330
-    c, r = mx + ms / 2, ms / 2
-    body.append(f'<circle cx="{c}" cy="{my + r}" r="{ms * 0.6}" fill="{GOLD}" opacity="{0.16 if dark else 0.25}" filter="url(#halo)"/>')
-    # Head centre just inside the disc's right edge (clear of the N cut-out)'s lower-right edge, so the disc hides half of it.
-    body.append(_hidden_penguin(c + (r - 2) * 0.95, my + r + (r - 2) * 0.31, 60))
-    body.append(mark(mx, my, ms, GOLD, 'opacity="0.96"'))
-    if wordmark_corner:  # off on the login screen, which shows the full logo itself
-        body.append(wordmark(W - 560, H - 230, 440, GOLD, word_link, word_op))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
-            f'<defs>{"".join(defs)}</defs>{"".join(body)}</svg>\n')
+    def light(x, y, w, h, opacity):
+        out.append(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{w:.1f}" ry="{h:.1f}" fill="url(#beam)" opacity="{opacity:.2f}"/>')
+
+    # Project streams on three receding planes. Offset their horizons and depth of field.
+    for layer, (scale, opacity, horizon) in enumerate(((.57, .48, 940), (1, .96, 1060), (1.7, .45, 1130))):
+        if layer != 1:
+            out.append('<g filter="url(#depth)">')
+        for row in range(-23, 24):
+            angle = (row + rng.random() * .34) * 55 * scale
+            strength = rng.uniform(.23, 1) * opacity
+            x = rng.uniform(1430, 3010) + (540 if layer == 2 else 0)
+            while x < 3900:
+                depth = (x - 700) / 3000
+                y = horizon + angle * depth - 165 * depth ** 2
+                size = 30 * scale * depth
+                slope = (angle - 330 * depth) / 3000
+                count = rng.randint(4, 21)
+                alpha = min(1, strength * rng.uniform(.4, 1.65) * depth ** 1.4)
+                color = rng.choice(colors)
+                if -80 < y < 2240:
+                    digits = []
+                    for i in range(count):
+                        n = i * .77
+                        if rng.random() < .5:
+                            digits.append(f'M{n:.2f} .24l.25-.21V1')
+                        else:
+                            digits.append(f'M{n:.2f} .24a.22 .24 0 0 1 .44 0v.52a.22 .24 0 0 1-.44 0Z')
+                    out.append(f'<path transform="matrix({size:.2f} {slope*size:.2f} 0 {size:.2f} {x:.1f} {y:.1f})" '
+                               f'opacity="{alpha:.2f}" stroke="{color}" fill="none" stroke-width=".115" d="{"".join(digits)}"/>')
+                x += (count * .77 + rng.uniform(1, 8)) * size
+        if layer != 1:
+            out.append('</g>')
+
+    for _ in range(140):
+        x = rng.uniform(1480, 4150)
+        y = rng.gauss(1040, 365)
+        w = rng.uniform(70, 960)
+        a = rng.random() * .35 * (x / 3840) ** 2
+        light(x, y, w, rng.uniform(1, 13), a)
+    for x, y, w in ((3030, 748, 1120), (3660, 1060, 1510), (2750, 1310, 1180), (1990, 888, 940), (1190, 1092, 760)):
+        light(x, y, w, 90, .3)
+        light(x, y, w, 7, .86)
+        light(x, y, 140, 38, .88)
+        light(x, y, 80, 5, 1)
+    for _ in range(700):
+        x, y = rng.triangular(800, 4050, 3700), rng.gauss(1010, 506)
+        light(x, y, rng.uniform(2, 12), rng.uniform(2, 10), rng.random() * .63)
+    out.append('<ellipse cx="1920" cy="1080" rx="990" ry="415" fill="url(#shade)"/>')
+    if branded:
+        out.append(nextdesk_wordmark(dark))
+    return "".join(out) + "</svg>\n"
 
 
 def start_icon_svg() -> str:
-    """Start button: the official gold N mark, crisp, nothing added."""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
-            f'{mark(2, 2, 60)}</svg>\n')
+    """Nine rounded tiles, aligned to whole pixels at 30 px."""
+    tiles = "".join(
+        f'<rect x="{3+9*col}" y="{3+9*row}" width="6" height="6" rx="1.5" fill="{color}"/>'
+        for row, color in enumerate(("#80D9FF", "#42B6FF", "#2595FA"))
+        for col in range(3)
+    )
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">{tiles}</svg>\n'
+
+
+def folder_svg() -> str:
+    """A gold file folder with a blue tab and a visible sheet of paper."""
+    return """<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#FFE481"/><stop offset="1" stop-color="#FFBC35"/>
+    </linearGradient>
+  </defs>
+  <path fill="#E99418" d="M2 11q0-4 4-4h11l6 5h19q4 0 4 4v21q0 4-4 4H6q-4 0-4-4Z"/>
+  <rect x="6" y="15" width="36" height="18" rx="2" fill="#FFFDF6"/>
+  <path fill="url(#paper)" d="M2 20h18l5-3h21v20q0 4-4 4H6q-4 0-4-4Z"/>
+  <rect x="27" y="32" width="14" height="5" rx="1.5" fill="#1378CE"/>
+</svg>
+"""
 
 
 def login_logo_svg() -> str:
     """Login screen logo: the wide logo for dark backgrounds (gold, LINK in white)."""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WORDMARK_W}" height="{WORDMARK_H}" '
             f'viewBox="0 0 {WORDMARK_W} {WORDMARK_H}">{wordmark(0, 0, WORDMARK_W)}</svg>\n')
-
-
-# ---- The walking penguin: front view, 128x160 frames, our own drawing ----
-INK, INK_HI, BELLY, BEAK, FEET = "#1C1F26", "#3A404C", "#F6F2EA", GOLD, "#F08C1A"
-
-
-def penguin_frame(pose: str) -> str:
-    """pose: left, right (which foot is lifted), wave (right flipper up), blink (eyes shut)."""
-    lf_y, rf_y = (144, 151) if pose == "left" else (151, 144) if pose == "right" else (151, 151)
-    if pose == "blink":
-        eyes = ('<path d="M47 52 q6 5 12 0 M69 52 q6 5 12 0" stroke="#1C1F26" stroke-width="3.2" '
-                'fill="none" stroke-linecap="round"/>')
-    else:
-        eyes = ('<ellipse cx="53" cy="52" rx="6.5" ry="7.5" fill="#11131A"/><ellipse cx="75" cy="52" rx="6.5" ry="7.5" fill="#11131A"/>'
-                '<circle cx="55.2" cy="49.4" r="2.4" fill="#fff"/><circle cx="77.2" cy="49.4" r="2.4" fill="#fff"/>')
-    edge = 'stroke="#6B7383" stroke-opacity="0.55" stroke-width="2"'
-    if pose == "wave":
-        right = f'<path d="M101 80 C 112 66, 122 46, 124 30 C 126 24, 118 22, 114 28 C 108 42, 100 60, 94 74 Z" fill="url(#ink)" {edge}/>'
-    else:
-        right = f'<path d="M100 78 C 112 90, 118 110, 114 124 C 112 128, 106 126, 104 120 C 100 108, 97 96, 95 86 Z" fill="url(#ink)" {edge}/>'
-    left = f'<path d="M28 78 C 16 90, 10 110, 14 124 C 16 128, 22 126, 24 120 C 28 108, 31 96, 33 86 Z" fill="url(#ink)" {edge}/>'
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="160" viewBox="0 0 128 160">'
-        f'<defs><linearGradient id="ink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{INK_HI}"/>'
-        f'<stop offset="1" stop-color="{INK}"/></linearGradient>'
-        f'<radialGradient id="belly" cx="0.45" cy="0.35" r="0.75"><stop offset="0" stop-color="#FFFFFF"/>'
-        f'<stop offset="1" stop-color="{BELLY}"/></radialGradient></defs>'
-        '<ellipse cx="64" cy="154" rx="36" ry="5" fill="#000" opacity="0.28"/>'
-        f'<ellipse cx="49" cy="{lf_y}" rx="14" ry="6.5" fill="{FEET}"/>'
-        f'<ellipse cx="79" cy="{rf_y}" rx="14" ry="6.5" fill="{FEET}"/>'
-        f'<path d="M64 14 C 93 14, 106 44, 106 82 C 106 124, 89 148, 64 148 C 39 148, 22 124, 22 82 C 22 44, 35 14, 64 14 Z" fill="url(#ink)" {edge}/>'
-        # White face (two cheeks meeting under the beak) flowing into the belly.
-        '<path d="M64 34 C 70 26, 90 28, 90 50 C 90 62, 84 70, 82 76 C 90 88, 94 104, 92 118 '
-        'C 90 134, 78 142, 64 142 C 50 142, 38 134, 36 118 C 34 104, 38 88, 46 76 C 44 70, 38 62, 38 50 '
-        'C 38 28, 58 26, 64 34 Z" fill="url(#belly)"/>'
-        f'{left}{right}{eyes}'
-        f'<path d="M56 61 Q64 57 72 61 Q67 71 64 72 Q61 71 56 61 Z" fill="{BEAK}"/>'
-        '<ellipse cx="44" cy="64" rx="5" ry="3" fill="#F7A6A6" opacity="0.45"/>'
-        '<ellipse cx="84" cy="64" rx="5" ry="3" fill="#F7A6A6" opacity="0.45"/>'
-        f'{mark(55, 96, 18)}'
-        '</svg>\n'
-    )
-
-
-PENGUIN_POSES = ("left", "right", "wave", "blink")

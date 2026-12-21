@@ -3,7 +3,7 @@
 Everything you need to install, test and remove the prototype on one Ubuntu 26.04 test laptop. The laptop should already sign in with Entra.
 
 - **What it changes:**
-  - a centred bottom taskbar with a Windows 11 style Start menu
+  - a bottom taskbar with Start and apps on the left and a Windows 10-style menu
   - Wi-Fi, sound, battery and the clock at the bottom right
   - our own wallpaper on the desktop, the lock screen and the login screen
 - **What it never touches:** Entra sign-in (authd), PAM, GDM's config, sudo, polkit and SSH. The installer checks those files before and after, and it stops if anything differs.
@@ -39,7 +39,7 @@ In this layout the installer is `./windows-layout.sh`. The folder contains:
 | `desktop_art.py` | the Nextlink wallpaper, the Start button, the login logo and the penguin, drawn in code |
 | `ubuntu_desktop.py` | the image's app list (Chrome, Teams, Outlook, OneDrive) |
 | `extensions/*.zip` | Dash to Panel v74 and ArcMenu v74, pinned by SHA-256 |
-| `extensions/nextlink-penguin@nextlink/` | our easter-egg extension (Ctrl+Alt+Shift+P) |
+| `extensions/nextlink-penguin@nextlink/` | our easter-egg extension (Ctrl+Alt+Shift+P), including its six PNG frames |
 | `README.md` | this file |
 
 Below, `INSTALLER` means `scripts/windows-layout.sh` for option A or `./windows-layout.sh` for option B.
@@ -82,9 +82,9 @@ Desktop:
 - [ ] An external monitor and a dock work, including unplugging while locked
 - [ ] Settings › Appearance light/dark switch, and larger text
 - [ ] Teams, Outlook, Chrome and OneDrive are pinned in the menu and work. All 8 pins show on a provisioned laptop.
-- [ ] Ctrl+Alt+Shift+P: the penguin walks across, waves, and leaves. Clicking "through" it still works, and pressing it twice gives one penguin.
+- [ ] Ctrl+Alt+Shift+P: the penguin walks to the middle, waves under "Built by Patrick Hurd" with fireworks behind it, then leaves (about 11 s). Clicking "through" it still works, and pressing it twice gives one penguin.
 - [ ] Lock the screen mid-walk: the penguin is gone when you unlock
-- [ ] Find the hidden penguin by the N on the wallpaper (it should take a moment)
+- [ ] Check the centered NextDesk logo, left Start button and yellow Files icon. No penguin should be visible when idle.
 
 Lifecycle:
 - [ ] `sudo bash INSTALLER --install` a second time changes nothing and still ends "done"

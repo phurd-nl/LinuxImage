@@ -1,7 +1,7 @@
 #!/bin/bash
 # preview-windows-layout.sh: screenshot the Windows-style layout without installing it.
 #
-#   bash scripts/preview-windows-layout.sh [out-dir]
+#   bash scripts/preview-windows-layout.sh [out-dir] [1920x1080|3840x2160]
 #
 # Runs a headless GNOME Shell 50 in its own D-Bus session with a throwaway HOME, the
 # pinned extensions and the generated dconf defaults. Takes screenshots of the desktop,
@@ -12,6 +12,11 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$here/../build/windows-layout-preview}"
+size="${2:-1920x1080}"
+case "$size" in
+  1920x1080|3840x2160) ;;
+  *) echo "Expected 1920x1080 or 3840x2160" >&2; exit 2 ;;
+esac
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 work="$(mktemp -d)"
@@ -32,9 +37,9 @@ for ext in wl.EXTENSIONS:
         z.extractall(share / ext["uuid"])
     subprocess.run(["glib-compile-schemas", str(share / ext["uuid"] / "schemas")], check=True)
 import shutil
+shutil.copytree(root / "usr/share/icons", work / "share/icons")
 own = share / wl.PENGUIN
 shutil.copytree(vendor / wl.PENGUIN, own)
-shutil.copytree(root / "usr/share/gnome-shell/extensions" / wl.PENGUIN / "frames", own / "frames")
 subprocess.run(["glib-compile-schemas", str(own / "schemas")], check=True)
 # Point the absolute /usr/share paths at the temp copies.
 for rel, name in ((f"etc/dconf/db/local.d/{wl.DCONF_NAME}", "local"), (f"etc/dconf/db/gdm.d/{wl.GDM_NAME}", "gdm")):
@@ -98,8 +103,8 @@ export default class Preview {
                 if (penguin?.stateObj) {
                     await wait(800);
                     penguin.stateObj.walk();
-                    await wait(2600); await save('penguin-walk');
-                    await wait(3700); await save('penguin-wave');
+                    await wait(2000); await save('penguin-walk');
+                    await wait(3000); await save('penguin-wave');
                 } else console.log('PREVIEW: penguin extension not running');
             }
             GLib.file_set_contents(`${GLib.getenv('PREVIEW_OUT')}/${mode}.done`, 'ok');
@@ -115,14 +120,19 @@ run_shell() {  # $1 mode, $2 dconf profile, $3 extra enabled extensions
   chmod 700 "$work/run-$1"
   env -i PATH="$PATH" HOME="$home" XDG_RUNTIME_DIR="$work/run-$mode" \
     XDG_DATA_DIRS="$work/share:/usr/local/share:/usr/share" XDG_CURRENT_DESKTOP="ubuntu:GNOME" \
-    DCONF_PROFILE="$profile" PREVIEW_OUT="$out" LANG="${LANG:-en_US.UTF-8}" \
+    PREVIEW_SIZE="$size" DCONF_PROFILE="$profile" PREVIEW_OUT="$out" LANG="${LANG:-en_US.UTF-8}" \
     dbus-run-session -- bash -c '
       gsettings set org.gnome.shell enabled-extensions "$(gsettings get org.gnome.shell enabled-extensions | sed "s/]$/, '"'"'preview-shot@nextlink'"'"']/; s/@as \[, /[/")"
       gsettings set org.gnome.shell disable-extension-version-validation false
-      timeout 80 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1080 --mode='"$mode"' >"'"$work"'/shell-'"$mode"'.log" 2>&1 &
+      timeout 80 gnome-shell --headless --wayland --no-x11 --virtual-monitor "$PREVIEW_SIZE" --mode='"$mode"' >"'"$work"'/shell-'"$mode"'.log" 2>&1 &
       pid=$!
       for _ in $(seq 1 75); do [ -f "$PREVIEW_OUT/'"$([ "$mode" = gdm ] && echo gdm || echo ubuntu)"'.done" ] && break; sleep 1; done
       kill $pid 2>/dev/null; wait $pid 2>/dev/null || true' || true
+  if [ ! -f "$out/$mode.done" ]; then
+    echo "GNOME preview failed in $mode mode" >&2
+    if [ -f "$work/shell-$mode.log" ]; then tail -30 "$work/shell-$mode.log" >&2; fi
+    return 1
+  fi
   grep -E "PREVIEW|JS ERROR|Extension .*(error|Error)" "$work/shell-$mode.log" | head -20 || true
 }
 
