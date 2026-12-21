@@ -22,6 +22,7 @@ if ! snap list chromium >/dev/null 2>&1; then
 fi
 snap list chromium >/dev/null 2>&1 || { log "ERROR: Chromium is not installed"; exit 1; }
 snap connect chromium:password-manager-service
-snap connections chromium | grep -q '^password-manager-service .*:password-manager-service' \
+# Columns: Interface Plug Slot Notes. A disconnected plug shows Slot "-".
+snap connections chromium 2>/dev/null | awk '$1=="password-manager-service" && $3==":password-manager-service"' | grep -q . \
   || { log "ERROR: Chromium is not connected to the vault"; exit 1; }
 log "Chromium installed and connected to the vault"

@@ -346,6 +346,25 @@ Context=Places
     return owned
 
 
+def owned_paths() -> list[str]:
+    """Every path the layout owns, derived from this code (never from a state file).
+
+    Rollback deletes only these, so a damaged or edited state file cannot make it delete
+    anything else."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        files = write_files(tmp, Path(tmp))
+    dirs = [f"/usr/share/gnome-shell/extensions/{e['uuid']}" for e in EXTENSIONS]
+    dirs.append(f"/usr/share/gnome-shell/extensions/{PENGUIN}")
+    return files + dirs
+
+
+def owned_overlaps_guarded() -> list[str]:
+    """Owned paths that sit inside a guarded sign-in path. Must always be empty."""
+    guarded = ["/" + g.rstrip("/") for g in GUARDED]
+    return [p for p in owned_paths() if any(p == g or p.startswith(g + "/") for g in guarded)]
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "snapshot":
@@ -362,6 +381,13 @@ if __name__ == "__main__":
         sys.exit(1 if bad else 0)
     elif cmd == "write":
         print(json.dumps(write_files(sys.argv[2], Path(sys.argv[3]))))
+    elif cmd == "owned":
+        print("\n".join(owned_paths()))
+    elif cmd == "owned-safe":
+        bad = owned_overlaps_guarded()
+        for line in bad:
+            print(f"GUARD owned path inside a sign-in path: {line}")
+        sys.exit(1 if bad else 0)
     elif cmd == "extensions":
         for ext in EXTENSIONS:
             print(ext["uuid"], ext["zip"], ext["sha256"])

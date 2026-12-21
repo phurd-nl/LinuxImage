@@ -248,23 +248,48 @@ def main() -> int:
 
 
 GOOGLE_KEYRING = "/usr/share/keyrings/google-linux.gpg"
+# Google's Linux package signing keys (primary fingerprints).
+GOOGLE_FPRS = {"EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796", "4CCA1EAF950CEE4AB83976DCA040830F7FAC5991"}
 
 
-def secure_google_repo(root, package: str, path: str) -> None:
+def key_fingerprints(path) -> set[str]:
+    """Primary-key fingerprints in a keyring file, via gpg (no keyring is modified)."""
+    out = subprocess.run(["gpg", "--show-keys", "--with-colons", str(path)],
+                         capture_output=True, text=True, check=False).stdout
+    fprs, primary = set(), False
+    for line in out.splitlines():
+        kind = line.split(":", 1)[0]
+        if kind == "pub":
+            primary = True
+        elif kind == "fpr" and primary:
+            fprs.add(line.split(":")[9])
+            primary = False
+    return fprs
+
+
+def secure_google_repo(root, package: str, path: str, fingerprints=key_fingerprints) -> bool:
     """Google's .deb adds an http source and trusts its key for every repository (review F04).
 
-    Rewrite the source to https with Signed-By scoped to Google's key, remove the global key,
-    and stop the package's daily cron job from putting the old source back."""
+    Rewrite the source to https with Signed-By scoped to Google's key, remove only global key
+    files that hold nothing but Google's Linux key, and stop the package's daily cron job from
+    putting the old source back. Without a usable key nothing is changed (False)."""
     from pathlib import Path
     root = Path(root)
     trusted = root / "etc/apt/trusted.gpg.d"
-    keys = sorted(trusted.glob("google*.gpg")) if trusted.is_dir() else []
     ring = root / GOOGLE_KEYRING.lstrip("/")
-    if keys and not ring.exists():
+    google_only = []
+    for key in sorted(trusted.glob("*.gpg")) if trusted.is_dir() else []:
+        fprs = fingerprints(key)
+        if fprs and fprs <= GOOGLE_FPRS:
+            google_only.append(key)
+    if not ring.exists() and google_only:
         ring.parent.mkdir(parents=True, exist_ok=True)
-        ring.write_bytes(keys[0].read_bytes())
+        ring.write_bytes(google_only[0].read_bytes())
         ring.chmod(0o644)
-    for key in keys:
+    if not ring.exists() or not (fingerprints(ring) & GOOGLE_FPRS):
+        print(f"WARN: no Google signing key for {package}; its source was left as installed")
+        return False
+    for key in google_only:
         key.unlink()
     sources = root / "etc/apt/sources.list.d"
     sources.mkdir(parents=True, exist_ok=True)
@@ -273,6 +298,7 @@ def secure_google_repo(root, package: str, path: str) -> None:
     default = root / "etc/default" / package
     default.parent.mkdir(parents=True, exist_ok=True)
     default.write_text('repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n')
+    return True
 
 
 def _selected_from_host() -> list[str] | None:

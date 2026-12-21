@@ -2,15 +2,18 @@
 # windows-layout.sh: Windows-style taskbar, Start menu, wallpaper and login look (prototype).
 #
 #   sudo bash scripts/windows-layout.sh --install    # apply, then log out and back in
-#   sudo bash scripts/windows-layout.sh --verify     # guardrail + what is installed
+#   sudo bash scripts/windows-layout.sh --verify     # what is installed, and nothing in a sign-in path
 #   sudo bash scripts/windows-layout.sh --rollback   # remove only what --install added
 #
 # Guards: refuses unless this is GNOME Shell 50 under GDM. Every extension archive must
 # match its pinned SHA-256 and run only in the user session (never the login or lock
 # screen). apt must not plan to remove anything. PAM, nsswitch, authd, the Entra broker,
-# sshd, sudoers, polkit, GDM and the dconf profiles are snapshotted first and compared
-# after; any difference fails the run. Nothing is downloaded and GDM is never restarted.
-# Reversible: --rollback deletes the files listed in the state file and rebuilds dconf.
+# sshd, sudoers, polkit, GDM and the dconf profiles are snapshotted at the start of --install
+# and --rollback and compared at the end of the same run; any difference fails it. The
+# snapshot is not kept: other tools (Entra setup, the login banner) change those files later
+# on purpose. Nothing is downloaded and GDM is never restarted.
+# Reversible: --rollback deletes only the paths this code owns (windows_layout.owned_paths),
+# never a list read from disk, and rebuilds dconf.
 # It works from a TTY or SSH, with no desktop. See docs/windows-layout.md.
 set -euo pipefail
 
@@ -19,7 +22,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 py="$here/windows_layout.py"
 state_dir=/var/lib/nextlink-windows-layout
 state="$state_dir/installed.json"
-guard="$state_dir/guard-before.json"
+guard=""   # per run: set by start_guard, compared by check_guard
 ext_root=/usr/share/gnome-shell/extensions
 marker=.nextlink-owned
 vendor="${VENDOR:-}"
@@ -132,8 +135,15 @@ warn_user_copies() {
   return 0
 }
 
+start_guard() {
+  guard="$(mktemp)"
+  python3 "$py" snapshot > "$guard"
+  rm -f "$state_dir/guard-before.json"   # older builds kept it; it goes stale by design
+}
+
 check_guard() {
   if python3 "$py" compare "$guard"; then
+    rm -f "$guard"
     log "guardrail: login, PAM, authd, sshd, sudo and polkit files unchanged"
   else
     die "guardrail: an authentication file changed (above). Investigate before logging out."
@@ -146,7 +156,7 @@ do_install() {
   trap 'rm -rf "$tmp"' EXIT
   verify_archives "$tmp"
   ensure_profiles
-  python3 "$py" snapshot > "$guard"
+  start_guard
   install_packages
   install_extensions "$tmp"
   install_own_extensions
@@ -170,15 +180,21 @@ PY
 do_verify() {
   record_versions
   [ -f "$state" ] || die "not installed"
-  python3 -I -c 'import json,os,sys; m=[p for p in json.load(open(sys.argv[1]))["owned"] if not os.path.exists(p)]; print("missing: "+" ".join(m) if m else "all layout files present"); sys.exit(1 if m else 0)' "$state"
-  check_guard
+  local missing
+  missing="$(python3 "$py" owned | while read -r p; do [ -e "$p" ] || echo "$p"; done)"
+  [ -z "$missing" ] || die "missing: $missing"
+  log "all layout files present"
+  python3 "$py" owned-safe || die "a layout file sits inside a sign-in path"
+  log "no layout file inside PAM, authd, GDM, sshd, sudo or polkit paths"
 }
 
 do_rollback() {
   [ -f "$state" ] || { log "nothing to roll back"; exit 0; }
-  python3 -I - "$state" "$marker" << 'PY'
-import json, os, shutil, sys
-for path in json.load(open(sys.argv[1]))["owned"]:
+  start_guard
+  python3 "$py" owned > "$state_dir/rollback-list"
+  python3 -I - "$state_dir/rollback-list" "$marker" << 'PY'
+import os, shutil, sys
+for path in open(sys.argv[1]).read().split():
     if os.path.isdir(path):
         if os.path.isfile(os.path.join(path, sys.argv[2])):
             shutil.rmtree(path)
@@ -186,12 +202,14 @@ for path in json.load(open(sys.argv[1]))["owned"]:
     elif os.path.lexists(path):
         os.unlink(path)
         print(f"[windows-layout] removed {path}")
-    parent = os.path.dirname(path)
-    if parent.endswith("/backgrounds/nextlink") and os.path.isdir(parent) and not os.listdir(parent):
-        os.rmdir(parent)
+for top in ("/usr/share/backgrounds/nextlink", "/usr/share/icons/Nextlink-Blue"):
+    for dirpath, _dirs, _files in os.walk(top, topdown=False):
+        if not os.listdir(dirpath):
+            os.rmdir(dirpath)
 PY
+  rm -f "$state_dir/rollback-list"
   dconf update
-  [ -f "$guard" ] && check_guard
+  check_guard
   rm -f "$state"
   log "rolled back. Ubuntu Dock returns at the next login. Per-user taskbar tweaks stay in ~/.config/dconf but do nothing."
 }

@@ -211,9 +211,15 @@ echo "== Windows-style desktop (taskbar, Start menu, NextDesk wallpaper, shortcu
 wl_tar="$(mktemp)"
 if fetch_extra windows-layout.tar.gz "$wl_tar"; then
   # Kept outside $INSTALL_ROOT (first boot deletes that) so --verify and --rollback stay available.
-  rm -rf /usr/local/lib/nextlink-windows-layout
-  mkdir -p /usr/local/lib/nextlink-windows-layout
-  tar -xzf "$wl_tar" -C /usr/local/lib/nextlink-windows-layout --strip-components=1 \
+  wl_new="$(mktemp -d /usr/local/lib/.nextlink-windows-layout.XXXXXX)"
+  if tar -xzf "$wl_tar" -C "$wl_new" --strip-components=1 && [ -f "$wl_new/windows-layout.sh" ]; then
+    chmod 755 "$wl_new"
+    rm -rf /usr/local/lib/nextlink-windows-layout
+    mv "$wl_new" /usr/local/lib/nextlink-windows-layout
+  else
+    rm -rf "$wl_new"
+  fi
+  [ -f /usr/local/lib/nextlink-windows-layout/windows-layout.sh ] \
     && bash /usr/local/lib/nextlink-windows-layout/windows-layout.sh --install \
     || echo "WARN: Windows-style desktop did not install; the laptop keeps the stock Ubuntu desktop"
 fi

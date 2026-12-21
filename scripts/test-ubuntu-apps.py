@@ -16,19 +16,38 @@ def main() -> None:
     assert skipped == {"chrome", "unifi-vpn", "winscp", "nope"}, skipped
     # Chromium comes from the first-boot snap, so nothing is forced in.
     assert image_plan([]) == {"apt": [], "debs": [], "skipped": []}
-    from ubuntu_apps import GOOGLE_KEYRING, secure_google_repo
+    from ubuntu_apps import GOOGLE_KEYRING, key_fingerprints, secure_google_repo
+    # The parser reads real keyrings: Ubuntu's archive key has a 40-hex fingerprint.
+    archive = Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")
+    if archive.is_file():
+        assert all(len(f) == 40 for f in key_fingerprints(archive)) and key_fingerprints(archive)
+    google = "EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796"
+    fake = {b"GOOGLE": {google}, b"CLOUD": {"A" * 40}, b"MIXED": {google, "B" * 40}}
+    fprs = lambda path: fake.get(Path(path).read_bytes(), set())
+    http = "deb [arch=amd64] http://dl.google.com/linux/earth/deb/ stable main\n"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "etc/apt/trusted.gpg.d").mkdir(parents=True)
-        (root / "etc/apt/trusted.gpg.d/google-earth.gpg").write_bytes(b"KEY")
+        trusted = root / "etc/apt/trusted.gpg.d"
+        trusted.mkdir(parents=True)
+        (trusted / "google-earth.gpg").write_bytes(b"GOOGLE")
+        (trusted / "google-cloud-sdk.gpg").write_bytes(b"CLOUD")   # another Google repo's key
+        (trusted / "shared.gpg").write_bytes(b"MIXED")             # Google plus someone else
         (root / "etc/apt/sources.list.d").mkdir(parents=True)
-        (root / "etc/apt/sources.list.d/google-earth-pro.list").write_text("deb [arch=amd64] http://dl.google.com/linux/earth/deb/ stable main\n")
-        secure_google_repo(root, "google-earth-pro", "earth")
+        (root / "etc/apt/sources.list.d/google-earth-pro.list").write_text(http)
+        assert secure_google_repo(root, "google-earth-pro", "earth", fingerprints=fprs) is True
         src = (root / "etc/apt/sources.list.d/google-earth-pro.list").read_text()
         assert src.startswith("deb [arch=amd64 signed-by=/usr/share/keyrings/google-linux.gpg] https://"), src
-        assert not list((root / "etc/apt/trusted.gpg.d").glob("google*"))
-        assert (root / GOOGLE_KEYRING.lstrip("/")).read_bytes() == b"KEY"
+        assert sorted(p.name for p in trusted.iterdir()) == ["google-cloud-sdk.gpg", "shared.gpg"]
+        assert (root / GOOGLE_KEYRING.lstrip("/")).read_bytes() == b"GOOGLE"
         assert 'repo_add_once="false"' in (root / "etc/default/google-earth-pro").read_text()
+    with tempfile.TemporaryDirectory() as tmp:
+        # No Google key anywhere: never point the source at a keyring that is not there.
+        root = Path(tmp)
+        (root / "etc/apt/sources.list.d").mkdir(parents=True)
+        (root / "etc/apt/sources.list.d/google-earth-pro.list").write_text(http)
+        assert secure_google_repo(root, "google-earth-pro", "earth", fingerprints=fprs) is False
+        assert (root / "etc/apt/sources.list.d/google-earth-pro.list").read_text() == http
+        assert not (root / GOOGLE_KEYRING.lstrip("/")).exists()
     earth = plan(["earth-pro"])
     assert earth["debs"][0]["id"] == "earth-pro"
     noc = plan(["tabby", "vantage-alpha"])

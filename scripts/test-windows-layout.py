@@ -265,6 +265,48 @@ def test_nextlink_art() -> None:
         assert needed in js, needed
 
 
+def test_review_findings_stay_fixed() -> None:
+    """Astra's review of PR #3 (21 Dec): each check below failed before the fix."""
+    import os
+    import subprocess as sp
+    repo = HERE.parent
+    # The self-check runs the desktop verify with bash, and the file is executable anyway.
+    mode = sp.run(["git", "-C", str(repo), "ls-files", "-s", "scripts/windows-layout.sh"],
+                  capture_output=True, text=True).stdout.split()[0]
+    assert mode == "100755", mode
+    verify = (HERE / "verify-security.sh").read_text()
+    assert "test -x /usr/local/lib/nextlink-windows-layout" not in verify
+    assert "bash /usr/local/lib/nextlink-windows-layout/windows-layout.sh --verify" in verify
+    # Chromium counts as on the vault only when the Slot column is filled ("-" = disconnected).
+    for text in ((HERE / "install-chromium.sh").read_text(), verify):
+        assert "$3==" in text and "grep -q '^password-manager-service .*:password-manager-service'" not in text
+    disconnected = "password-manager-service  chromium:password-manager-service  -  -\n"
+    connected = "password-manager-service  chromium:password-manager-service  :password-manager-service  manual\n"
+    awk = '$1=="password-manager-service" && $3==":password-manager-service"'
+    assert sp.run(["awk", awk], input=disconnected, capture_output=True, text=True).stdout == ""
+    assert sp.run(["awk", awk], input=connected, capture_output=True, text=True).stdout != ""
+    # First-boot cleanup waits for the vault marker, not just an installed snap.
+    firstboot = (HERE / "imaging-firstboot.sh").read_text()
+    assert "chromium-installed ]" in firstboot and "{ snap list chromium" not in firstboot
+    # openssh-server "deinstall ok config-files" must count as not installed.
+    for text in (firstboot, verify):
+        assert "install ok installed" in text and "dpkg -s openssh-server" not in text
+    # The sign-in guard is per run, never compared against a snapshot from install time,
+    # because Entra setup and the login banner change those files later on purpose.
+    shell = (HERE / "windows-layout.sh").read_text()
+    assert 'guard="$state_dir/guard-before.json"' not in shell and "start_guard" in shell
+    verify_fn = shell[shell.index("do_verify() {"):shell.index("do_rollback() {")]
+    assert "check_guard" not in verify_fn and "owned-safe" in verify_fn
+    # Rollback deletes only code-owned paths, never a list from the state file.
+    rollback_fn = shell[shell.index("do_rollback() {"):]
+    assert 'python3 "$py" owned' in rollback_fn and '["owned"]' not in rollback_fn
+    assert wl.owned_overlaps_guarded() == []
+    assert all(p.startswith(("/usr/share/", "/etc/dconf/db/")) for p in wl.owned_paths()), wl.owned_paths()
+    # late-install swaps the unpacked bundle in only when it is complete.
+    late = (repo / "imaging" / "late-install-linux-encryption.sh").read_text()
+    assert "mktemp -d /usr/local/lib/.nextlink-windows-layout" in late
+
+
 def test_assets_and_installer() -> None:
     for svg in (wl.wallpaper_svg(dark=False), wl.wallpaper_svg(dark=True), wl.start_icon_svg()):
         assert svg.startswith("<svg") and svg.rstrip().endswith("</svg>")
@@ -298,6 +340,7 @@ def main() -> None:
         test_planned_apt_removals_are_refused()
         test_nextlink_art()
         test_assets_and_installer()
+        test_review_findings_stay_fixed()
     print("test-windows-layout: OK")
 
 
