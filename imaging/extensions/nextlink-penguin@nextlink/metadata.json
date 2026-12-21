@@ -1,0 +1,9 @@
+{
+  "uuid": "nextlink-penguin@nextlink",
+  "name": "Nextlink Penguin",
+  "description": "Ctrl+Alt+Shift+P: a penguin walks across the screen. Draws only; no network, files or commands.",
+  "shell-version": ["50"],
+  "session-modes": ["user"],
+  "settings-schema": "org.gnome.shell.extensions.nextlink-penguin",
+  "version": 1
+}

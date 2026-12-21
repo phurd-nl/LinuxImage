@@ -105,6 +105,23 @@ install_extensions() {
   done < <(python3 "$py" extensions)
 }
 
+install_own_extensions() {
+  local uuid
+  for uuid in $(python3 "$py" own-extensions); do
+    [ -d "$vendor/$uuid" ] || die "missing $vendor/$uuid"
+    python3 "$py" check-own "$vendor/$uuid" || die "$uuid failed its safety check"
+    if [ -d "$ext_root/$uuid" ] && [ ! -f "$ext_root/$uuid/$marker" ]; then
+      die "$ext_root/$uuid was installed by something else; remove it first"
+    fi
+    rm -rf "${ext_root:?}/$uuid"
+    cp -r "$vendor/$uuid" "$ext_root/$uuid"
+    glib-compile-schemas "$ext_root/$uuid/schemas"
+    echo "own" > "$ext_root/$uuid/$marker"
+    chmod -R u=rwX,go=rX "$ext_root/$uuid"
+    log "installed $uuid"
+  done
+}
+
 warn_user_copies() {
   local uuid
   for uuid in $(python3 "$py" extensions | awk '{print $1}'); do
@@ -132,12 +149,15 @@ do_install() {
   python3 "$py" snapshot > "$guard"
   install_packages
   install_extensions "$tmp"
+  install_own_extensions
   python3 - "$py" "$state" << 'PY'
 import json, subprocess, sys
 owned = json.loads(subprocess.run([sys.executable, sys.argv[1], "write", "/", "."],
                                   capture_output=True, text=True, check=True).stdout)
 uuids = [l.split()[0] for l in subprocess.run([sys.executable, sys.argv[1], "extensions"],
          capture_output=True, text=True, check=True).stdout.splitlines()]
+uuids += subprocess.run([sys.executable, sys.argv[1], "own-extensions"],
+                        capture_output=True, text=True, check=True).stdout.split()
 owned += [f"/usr/share/gnome-shell/extensions/{u}" for u in uuids]
 open(sys.argv[2], "w").write(json.dumps({"owned": owned}, indent=2) + "\n")
 PY

@@ -35,9 +35,11 @@ In this layout the installer is `./windows-layout.sh`. The folder contains:
 | File | What it is |
 |---|---|
 | `windows-layout.sh` | installer: `--install`, `--verify`, `--rollback` |
-| `windows_layout.py` | the settings, the guardrail check, the wallpaper and the icon |
+| `windows_layout.py` | the settings and the guardrail check |
+| `desktop_art.py` | the Nextlink wallpaper, the Start button, the login logo and the penguin, drawn in code |
 | `ubuntu_desktop.py` | the image's app list (Chrome, Teams, Outlook, OneDrive) |
 | `extensions/*.zip` | Dash to Panel v74 and ArcMenu v74, pinned by SHA-256 |
+| `extensions/nextlink-penguin@nextlink/` | our easter-egg extension (Ctrl+Alt+Shift+P) |
 | `README.md` | this file |
 
 Below, `INSTALLER` means `scripts/windows-layout.sh` for option A or `./windows-layout.sh` for option B.
@@ -79,7 +81,10 @@ Desktop:
 - [ ] Clicking the tray (bottom right) opens Wi-Fi, sound and battery. Clicking the clock opens the calendar and notifications.
 - [ ] An external monitor and a dock work, including unplugging while locked
 - [ ] Settings › Appearance light/dark switch, and larger text
-- [ ] Teams, Outlook, Chrome and OneDrive are pinned in the menu and work
+- [ ] Teams, Outlook, Chrome and OneDrive are pinned in the menu and work. All 8 pins show on a provisioned laptop.
+- [ ] Ctrl+Alt+Shift+P: the penguin walks across, waves, and leaves. Clicking "through" it still works, and pressing it twice gives one penguin.
+- [ ] Lock the screen mid-walk: the penguin is gone when you unlock
+- [ ] Find the hidden penguin by the N on the wallpaper (it should take a moment)
 
 Lifecycle:
 - [ ] `sudo bash INSTALLER --install` a second time changes nothing and still ends "done"

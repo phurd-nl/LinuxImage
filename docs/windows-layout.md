@@ -3,9 +3,9 @@
 Status: **prototype**. It isn't part of the image build yet: neither `late-install` nor `prepare-ubuntu-image` calls it.
 Run it by hand on a test VM. Fold it into the image only after the checklist below passes.
 
-| Desktop | Start menu | Login screen |
-|---|---|---|
-| ![desktop](images/windows-layout-desktop.png) | ![start](images/windows-layout-start-menu.png) | ![login](images/windows-layout-login-screen.png) |
+| Desktop | Start menu | Login screen | Ctrl+Alt+Shift+P |
+|---|---|---|---|
+| ![desktop](images/windows-layout-desktop.png) | ![start](images/windows-layout-start-menu.png) | ![login](images/windows-layout-login-screen.png) | ![penguin](images/windows-layout-penguin.png) |
 
 The screenshots come from `scripts/preview-windows-layout.sh`, which runs a headless GNOME Shell 50 with the real extensions and settings.
 The pinned apps on a real image also include Chrome, Teams, Outlook, OneDrive and Remmina.
@@ -15,7 +15,25 @@ The login screenshot shows the background and logo only. The preview has no GDM 
 - **Taskbar:** Dash to Panel v74, bottom, 48 px, centred. The Start button sits beside the app icons. The tray, Wi-Fi, sound and battery, the clock, and show-desktop are at the bottom right.
 - **Start menu:** ArcMenu v74 with its `11` layout. It has search, pinned apps, *All Apps* with frequent apps, and the user, Files, Settings and power buttons. Super opens it.
 - **Ubuntu Dock:** disabled through `disabled-extensions`, never uninstalled. It's part of `gnome-shell-ubuntu-extensions`.
-- **Look:** Yaru blue (dark), blue accent, Inter font, our own wallpaper in light and dark (SVG, made here).
+- **Look:**
+  - Yaru blue (dark), blue accent, Inter font.
+  - The Nextlink wallpaper (`scripts/desktop_art.py`): layered blue folds over charcoal, gold rim light, and the official N mark, plus a small wordmark in the corner.
+  - The Start button is the official gold N mark. The login screen shows the full Nextlink logo.
+  - All artwork is drawn in code from the company's own logo paths. Nothing comes from Microsoft or stock libraries.
+- **Taskbar polish:**
+  - a short dash under the focused app and dots under the others
+  - rounded hover
+  - a translucent charcoal panel
+  - a tight tray, with about one icon-width between the battery and the clock
+- **Desktop icons:** Trash at the top left. No Home icon.
+- **Snap popup:** on, from Tiling Assistant.
+- **Easter eggs:**
+  - A dim penguin peeks from behind the right edge of the N on the wallpaper.
+  - **Ctrl+Alt+Shift+P** sends a penguin waddling across the bottom of the screen. It stops, blinks and waves, then walks off.
+    - It's our own extension, `imaging/extensions/nextlink-penguin@nextlink`, about 120 lines, user session only.
+    - It only draws a picture that clicks pass through, and the installer checks its imports.
+    - It's skipped when "Reduce animation" is on.
+    - Clear `walk-shortcut` to turn it off.
 - **Lock screen:** GNOME blurs the desktop background, so it shows the same wallpaper.
 - **Login screen:** the wallpaper and a logo, set through Ubuntu's supported keys `com.ubuntu.login-screen background-picture-uri` and `org.gnome.login-screen logo`. No gresource or CSS patch.
 - **Shortcuts:**

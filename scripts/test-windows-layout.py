@@ -46,6 +46,14 @@ def test_vendored_extensions_are_pinned_and_user_only(tmp: Path) -> dict:
         assert wl.user_session_only(meta), ext["uuid"]
         schemadirs[ext["uuid"]] = dest / "schemas"
         subprocess.run(["glib-compile-schemas", str(dest / "schemas")], check=True)
+    own = tmp / wl.PENGUIN
+    shutil.copytree(VENDOR / wl.PENGUIN, own)
+    subprocess.run(["glib-compile-schemas", str(own / "schemas")], check=True)
+    schemadirs[wl.PENGUIN] = own / "schemas"
+    assert wl.own_extension_problems(own) == []
+    (own / "bad.js").write_text("import Soup from 'gi://Soup';\nGio.Subprocess.new(['sh'])\n")
+    assert len(wl.own_extension_problems(own)) == 3
+    (own / "bad.js").unlink()
     assert not wl.user_session_only({"session-modes": ["user", "unlock-dialog"]})
     assert not wl.user_session_only({"session-modes": ["gdm"]})
     assert wl.user_session_only({"session-modes": ["user"]})
@@ -102,6 +110,11 @@ def test_dconf_values_parse_with_real_schemas(tmp: Path, schemadirs: dict) -> No
                "/org/gnome/shell/extensions/arcmenu/": ("org.gnome.shell.extensions.arcmenu", arc),
                "/org/gnome/shell/": ("org.gnome.shell", system),
                "/org/gnome/desktop/interface/": ("org.gnome.desktop.interface", system),
+               "/org/gnome/shell/extensions/nextlink-penguin/": ("org.gnome.shell.extensions.nextlink-penguin", schemadirs[wl.PENGUIN]),
+               "/org/gnome/shell/extensions/ding/": ("org.gnome.shell.extensions.ding", system),
+               "/org/gnome/shell/extensions/tiling-assistant/": ("org.gnome.shell.extensions.tiling-assistant",
+                                                                  Path("/usr/share/gnome-shell/extensions/tiling-assistant@ubuntu.com/schemas")
+                                                                  if Path("/usr/share/gnome-shell/extensions/tiling-assistant@ubuntu.com/schemas").is_dir() else system),
                "/org/gnome/desktop/wm/preferences/": ("org.gnome.desktop.wm.preferences", system),
                "/org/gnome/settings-daemon/plugins/media-keys/": ("org.gnome.settings-daemon.plugins.media-keys", system),
                "/org/gnome/desktop/background/": ("org.gnome.desktop.background", system)}
@@ -121,6 +134,12 @@ def test_dconf_values_parse_with_real_schemas(tmp: Path, schemadirs: dict) -> No
         default = gsettings(empty, sdir, schema, key)
         assert ours != default or value.replace(" ", "") == default.replace(" ", ""), \
             f"{schema} {key}={value} was ignored (still {default})"
+    pen = schemadirs[wl.PENGUIN]
+    assert gsettings(profile, pen, "org.gnome.shell.extensions.nextlink-penguin", "walk-shortcut") == "['<Control><Alt><Shift>p']"
+    assert wl.PENGUIN in enabled
+    assert gsettings(profile, dtp, "org.gnome.shell.extensions.dash-to-panel", "status-icon-padding") == "2"
+    assert gsettings(profile, dtp, "org.gnome.shell.extensions.dash-to-panel", "tray-padding") == "0"
+    assert gsettings(profile, system, "org.gnome.shell.extensions.ding", "start-corner") == "'top-left'"
     # Super+V stays GNOME's notification list: there is no clipboard history by design.
     assert "clipboard" not in wl.user_defaults().lower()
     assert "screensaver" not in wl.user_defaults()
@@ -187,6 +206,32 @@ def test_planned_apt_removals_are_refused() -> None:
     assert wl.apt_removals(sim + "Remv gdm3 [50.0-1ubuntu1]\n") == ["gdm3"]
 
 
+def test_nextlink_art() -> None:
+    import xml.etree.ElementTree as ET
+    import desktop_art as art
+    pictures = {"dark": art.wallpaper_svg(True), "light": art.wallpaper_svg(False),
+                "start": art.start_icon_svg(), "logo": art.login_logo_svg(),
+                **{p: art.penguin_frame(p) for p in art.PENGUIN_POSES}}
+    for name, svg in pictures.items():
+        ET.fromstring(svg)  # well-formed
+        assert "<image" not in svg and "href=" not in svg, f"{name} links an outside picture"
+    for name in ("dark", "light", "start", "logo"):
+        assert art.GOLD in pictures[name], name
+    assert art.BLUE in pictures["dark"]
+    assert art.WORDMARK_LINK in pictures["dark"] and art.WORDMARK_LINK not in art.wallpaper_svg(True, wordmark_corner=False)
+    assert art.MARK_PATHS in pictures["start"] and art.MARK_PATHS in pictures["logo"]
+    # The hidden penguin: there, small, and dim.
+    root = ET.fromstring(pictures["dark"])
+    peek = [e for e in root.iter() if e.get("id") == "peeking-penguin"]
+    assert len(peek) == 1 and float(peek[0].get("opacity")) <= art.PENGUIN_HIDDEN_MAX_OPACITY
+    head = next(e for e in peek[0] if e.tag.endswith("ellipse"))
+    assert float(head.get("ry")) * 2 <= 0.035 * 2160
+    # It is drawn before the mark, so the mark covers half of it.
+    svg = pictures["dark"]
+    assert svg.index('id="peeking-penguin"') < svg.rindex(art.MARK_PATHS)
+    assert pictures["left"] != pictures["right"] and "M47 52 q6 5" in pictures["blink"]
+
+
 def test_assets_and_installer() -> None:
     for svg in (wl.wallpaper_svg(dark=False), wl.wallpaper_svg(dark=True), wl.start_icon_svg()):
         assert svg.startswith("<svg") and svg.rstrip().endswith("</svg>")
@@ -211,6 +256,7 @@ def main() -> None:
         test_locks_keep_the_taskbar_but_not_the_wallpaper()
         test_guardrail_sees_every_kind_of_change(tmp / "guard")
         test_planned_apt_removals_are_refused()
+        test_nextlink_art()
         test_assets_and_installer()
     print("test-windows-layout: OK")
 

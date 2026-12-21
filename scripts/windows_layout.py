@@ -26,6 +26,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ubuntu_desktop import CHROME, FILES, ONEDRIVE, OUTLOOK, TEAMS  # noqa: E402
+import desktop_art as art  # noqa: E402
+from desktop_art import start_icon_svg, wallpaper_svg  # noqa: E402,F401
 
 GNOME_SHELL = "50"
 EXTENSIONS = [
@@ -45,9 +47,17 @@ UBUNTU_DOCK = "ubuntu-dock@ubuntu.com"  # part of gnome-shell-ubuntu-extensions:
 ASSETS = "/usr/share/backgrounds/nextlink"
 WALLPAPER_LIGHT = f"{ASSETS}/nextlink-light.svg"
 WALLPAPER_DARK = f"{ASSETS}/nextlink-dark.svg"
-LOGIN_BACKGROUND = WALLPAPER_DARK
+LOGIN_BACKGROUND = f"{ASSETS}/nextlink-login.svg"
 START_ICON = "/usr/share/icons/hicolor/scalable/apps/nextlink-start.svg"
-LOGIN_LOGO = START_ICON  # ponytail: placeholder until marketing supplies a real logo
+LOGIN_LOGO = f"{ASSETS}/nextlink-login-logo.svg"
+
+# Our own extension: Ctrl+Alt+Shift+P sends a penguin across the screen. Source is in
+# imaging/extensions/<uuid>/ (reviewed in the repo); the frames are drawn by desktop_art.
+PENGUIN = "nextlink-penguin@nextlink"
+PENGUIN_SHORTCUT = "<Control><Alt><Shift>p"
+PENGUIN_IMPORTS = {"gi://Clutter", "gi://Gio", "gi://GLib", "gi://Meta", "gi://Shell", "gi://St",
+                   "resource:///org/gnome/shell/ui/main.js",
+                   "resource:///org/gnome/shell/extensions/extension.js"}
 
 DCONF_NAME = "10-nextlink-windows-layout"  # sorts after 01-nextlink-dock, so its theme wins
 GDM_NAME = "10-nextlink-login-look"
@@ -97,7 +107,7 @@ def user_defaults() -> str:
     pinned = ", ".join(f"{{'id': '{app}'}}" for app in PINNED)
     dtp_version = EXTENSIONS[0]["version"]  # matches the pinned build: no "has been updated" pop-up
     return f"""[org/gnome/shell]
-enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com']
+enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', '{PENGUIN}']
 disabled-extensions=['{UBUNTU_DOCK}']
 
 [org/gnome/shell/extensions/dash-to-panel]
@@ -109,17 +119,32 @@ stockgs-keep-top-panel=false
 show-activities-button=false
 appicon-margin=4
 appicon-padding=6
-dot-style-focused='METRO'
+dot-style-focused='DASHES'
 dot-style-unfocused='DOTS'
 dot-position='BOTTOM'
+dot-size=3
+dot-color-override=true
+dot-color-1='#5B95F5'
+dot-color-unfocused-different=true
+dot-color-unfocused-1='#A3A9B3'
+focus-highlight=true
+focus-highlight-color='#FFFFFF'
+focus-highlight-opacity=10
+highlight-appicon-hover=true
+highlight-appicon-hover-background-color='rgba(255,255,255,0.10)'
+highlight-appicon-hover-border-radius=6
+trans-use-custom-bg=true
+trans-bg-color='#16181D'
 trans-use-custom-opacity=true
-trans-panel-opacity=0.85
+trans-panel-opacity=0.88
 global-border-radius=0
 show-window-previews=true
 show-tooltip=true
 isolate-workspaces=false
 group-apps=true
 showdesktop-button-width=6
+tray-padding=0
+status-icon-padding=2
 hide-overview-on-startup=true
 extension-version={dtp_version}
 
@@ -128,13 +153,24 @@ menu-layout='11'
 position-in-panel='Left'
 menu-button-appearance='Icon'
 menu-button-icon='{START_ICON}'
-menu-button-icon-size=26
+menu-button-icon-size=30
 arcmenu-hotkey=['Super_L']
 arcmenu-hotkey-overlay-key-enabled=true
 pinned-apps=[{pinned}]
 eleven-show-frequent-apps=true
 search-provider-recent-files=true
 update-notifier-project-version=999
+
+[org/gnome/shell/extensions/nextlink-penguin]
+walk-shortcut=['{PENGUIN_SHORTCUT}']
+
+[org/gnome/shell/extensions/ding]
+show-home=false
+show-trash=true
+start-corner='top-left'
+
+[org/gnome/shell/extensions/tiling-assistant]
+enable-tiling-popup=true
 
 [org/gnome/desktop/interface]
 accent-color='blue'
@@ -217,48 +253,25 @@ def compare(before: dict, after: dict) -> list[str]:
     return problems
 
 
-def wallpaper_svg(dark: bool) -> str:
-    """Our own abstract wallpaper: soft ribbons of light on deep blue. CC0, made here."""
-    bg = ("#06142e", "#0b2a5c", "#123f8a") if dark else ("#cfe0f7", "#9cc0ef", "#5f97e3")
-    ribbons = (("#3b82f6", "#22d3ee"), ("#6366f1", "#3b82f6"), ("#0ea5e9", "#a5b4fc"))
-    paths = [
-        "M -200 1400 C 600 900, 1200 1500, 2000 700 S 3400 200, 4100 600 L 4100 2400 L -200 2400 Z",
-        "M -200 1650 C 700 1150, 1500 1750, 2300 1000 S 3500 700, 4100 1100 L 4100 2400 L -200 2400 Z",
-        "M -200 1900 C 900 1500, 1700 2000, 2600 1400 S 3600 1250, 4100 1500 L 4100 2400 L -200 2400 Z",
-    ]
-    grads = "".join(
-        f'<linearGradient id="r{i}" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0" stop-color="{a}" stop-opacity="{0.85 if dark else 0.7}"/>'
-        f'<stop offset="1" stop-color="{b}" stop-opacity="{0.25 if dark else 0.35}"/></linearGradient>'
-        for i, (a, b) in enumerate(ribbons))
-    shapes = "".join(f'<path d="{d}" fill="url(#r{i})" filter="url(#soft)"/>' for i, d in enumerate(paths))
-    glow = "#60a5fa" if dark else "#ffffff"
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">'
-        f'<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0" stop-color="{bg[0]}"/><stop offset="0.55" stop-color="{bg[1]}"/>'
-        f'<stop offset="1" stop-color="{bg[2]}"/></linearGradient>'
-        f'<radialGradient id="glow" cx="0.68" cy="0.38" r="0.55">'
-        f'<stop offset="0" stop-color="{glow}" stop-opacity="0.45"/>'
-        f'<stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient>'
-        f'{grads}<filter id="soft" x="-10%" y="-10%" width="120%" height="120%">'
-        '<feGaussianBlur stdDeviation="18"/></filter></defs>'
-        '<rect width="3840" height="2160" fill="url(#bg)"/>'
-        '<rect width="3840" height="2160" fill="url(#glow)"/>'
-        f'{shapes}</svg>\n'
-    )
-
-
-def start_icon_svg() -> str:
-    """Start button: a blue tile with a light spark. Familiar place, not a copied logo."""
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
-        '<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>'
-        '<rect x="4" y="4" width="56" height="56" rx="14" fill="url(#t)"/>'
-        '<path d="M32 13 C34 26 38 30 51 32 C38 34 34 38 32 51 C30 38 26 34 13 32 C26 30 30 26 32 13 Z" fill="#ffffff"/>'
-        '</svg>\n'
-    )
+def own_extension_problems(folder) -> list[str]:
+    """What is wrong with our own extension source: modes, imports, risky calls."""
+    import re
+    folder = Path(folder)
+    problems = []
+    meta = json.loads((folder / "metadata.json").read_text())
+    if not user_session_only(meta):
+        problems.append("runs outside the user session")
+    if GNOME_SHELL not in meta.get("shell-version", []):
+        problems.append(f"not marked for GNOME {GNOME_SHELL}")
+    for js in folder.glob("*.js"):
+        text = js.read_text()
+        for imp in re.findall(r"from '([^']+)'", text):
+            if imp not in PENGUIN_IMPORTS:
+                problems.append(f"{js.name} imports {imp}")
+        for risky in ("Gio.Subprocess", "spawn", "Soup", "replace_contents", "set_contents", "eval(", "Function("):
+            if risky in text:
+                problems.append(f"{js.name} uses {risky}")
+    return problems
 
 
 def write_files(root, vendor: Path) -> list[str]:
@@ -276,6 +289,10 @@ def write_files(root, vendor: Path) -> list[str]:
     put(WALLPAPER_LIGHT, wallpaper_svg(dark=False))
     put(WALLPAPER_DARK, wallpaper_svg(dark=True))
     put(START_ICON, start_icon_svg())
+    put(LOGIN_LOGO, art.login_logo_svg())
+    put(LOGIN_BACKGROUND, art.wallpaper_svg(dark=True, wordmark_corner=False))
+    for pose in art.PENGUIN_POSES:
+        put(f"/usr/share/gnome-shell/extensions/{PENGUIN}/frames/{pose}.svg", art.penguin_frame(pose))
     put(f"etc/dconf/db/local.d/{DCONF_NAME}", user_defaults())
     put(f"etc/dconf/db/local.d/locks/{DCONF_NAME}", locks())
     put(f"etc/dconf/db/gdm.d/{GDM_NAME}", gdm_defaults())
@@ -301,6 +318,13 @@ if __name__ == "__main__":
     elif cmd == "extensions":
         for ext in EXTENSIONS:
             print(ext["uuid"], ext["zip"], ext["sha256"])
+    elif cmd == "own-extensions":
+        print(PENGUIN)
+    elif cmd == "check-own":
+        bad = own_extension_problems(sys.argv[2])
+        for line in bad:
+            print(line)
+        sys.exit(1 if bad else 0)
     elif cmd == "packages":
         print(" ".join(APT_PACKAGES))
     elif cmd == "user-only":

@@ -31,6 +31,11 @@ for ext in wl.EXTENSIONS:
     with zipfile.ZipFile(vendor / ext["zip"]) as z:
         z.extractall(share / ext["uuid"])
     subprocess.run(["glib-compile-schemas", str(share / ext["uuid"] / "schemas")], check=True)
+import shutil
+own = share / wl.PENGUIN
+shutil.copytree(vendor / wl.PENGUIN, own)
+shutil.copytree(root / "usr/share/gnome-shell/extensions" / wl.PENGUIN / "frames", own / "frames")
+subprocess.run(["glib-compile-schemas", str(own / "schemas")], check=True)
 # Point the absolute /usr/share paths at the temp copies.
 for rel, name in ((f"etc/dconf/db/local.d/{wl.DCONF_NAME}", "local"), (f"etc/dconf/db/gdm.d/{wl.GDM_NAME}", "gdm")):
     text = (root / rel).read_text().replace(wl.ASSETS, str(root) + wl.ASSETS).replace(wl.START_ICON, str(root) + wl.START_ICON)
@@ -87,8 +92,15 @@ export default class Preview {
                 await wait(1500);
                 await save('desktop');
                 const start = findStart(global.stage);
-                if (start) { start.toggleMenu(); await wait(2500); await save('start-menu'); }
+                if (start) { start.toggleMenu(); await wait(2500); await save('start-menu'); start.toggleMenu(); }
                 else console.log('PREVIEW: no Start button found');
+                const penguin = Main.extensionManager.lookup('nextlink-penguin@nextlink');
+                if (penguin?.stateObj) {
+                    await wait(800);
+                    penguin.stateObj.walk();
+                    await wait(2600); await save('penguin-walk');
+                    await wait(3700); await save('penguin-wave');
+                } else console.log('PREVIEW: penguin extension not running');
             }
             GLib.file_set_contents(`${GLib.getenv('PREVIEW_OUT')}/${mode}.done`, 'ok');
         })().catch(e => console.log(`PREVIEW: ${e}`));
@@ -107,9 +119,9 @@ run_shell() {  # $1 mode, $2 dconf profile, $3 extra enabled extensions
     dbus-run-session -- bash -c '
       gsettings set org.gnome.shell enabled-extensions "$(gsettings get org.gnome.shell enabled-extensions | sed "s/]$/, '"'"'preview-shot@nextlink'"'"']/; s/@as \[, /[/")"
       gsettings set org.gnome.shell disable-extension-version-validation false
-      timeout 60 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1080 --mode='"$mode"' >"'"$work"'/shell-'"$mode"'.log" 2>&1 &
+      timeout 80 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1080 --mode='"$mode"' >"'"$work"'/shell-'"$mode"'.log" 2>&1 &
       pid=$!
-      for _ in $(seq 1 55); do [ -f "$PREVIEW_OUT/'"$([ "$mode" = gdm ] && echo gdm || echo ubuntu)"'.done" ] && break; sleep 1; done
+      for _ in $(seq 1 75); do [ -f "$PREVIEW_OUT/'"$([ "$mode" = gdm ] && echo gdm || echo ubuntu)"'.done" ] && break; sleep 1; done
       kill $pid 2>/dev/null; wait $pid 2>/dev/null || true' || true
   grep -E "PREVIEW|JS ERROR|Extension .*(error|Error)" "$work/shell-$mode.log" | head -20 || true
 }
