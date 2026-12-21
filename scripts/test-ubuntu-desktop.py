@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -47,7 +48,7 @@ if [ ! -s "$cfg/refresh_token" ]; then
 fi
 touch "$cfg/items.sqlite3"
 mkdir -p "$HOME/OneDrive"
-cp -rn "$HOME/cloud/." "$HOME/OneDrive/"
+cp -rn "$HOME/cloud/." "$HOME/OneDrive/" 2>/dev/null
 [ ! -e "$HOME/sync-fails" ]
 """,
     "systemctl": r"""#!/bin/bash
@@ -355,7 +356,8 @@ def test_unset_folder_never_moves_the_home_folder() -> None:
     with laptop() as pc:
         pc.write("private.txt", "stay")
         pc.write("Downloads/file.txt", "stay")
-        pc.set_xdg("Documents", pc.home)
+        dirs = pc.home / ".config/user-dirs.dirs"
+        dirs.write_text("".join(line for line in dirs.read_text().splitlines(True) if "XDG_DOCUMENTS_DIR" not in line))
         assert pc.xdg("Documents") == str(pc.home)
         assert pc.run("nextlink-onedrive-folders") == 0
         assert pc.contents("OneDrive") == {}
@@ -452,8 +454,9 @@ def main() -> None:
         gdm = (root / "etc/gdm3/custom.conf").read_text()
         assert gdm == "[daemon]\nAutomaticLoginEnable=false\nInitialSetupEnable=false\n\n[security]\n"
     assert "nextlink-onedrive.desktop" in dock_defaults()
-    for test in ONEDRIVE_TESTS:
-        test()
+    with ThreadPoolExecutor() as pool:
+        for done in [pool.submit(test) for test in ONEDRIVE_TESTS]:
+            done.result()
     # Legal notice always (review H2); the welcome line is added when the laptop has a person.
     legal = login_banner("   ")
     assert legal.startswith("Authorized use only.") and "Welcome" not in legal
