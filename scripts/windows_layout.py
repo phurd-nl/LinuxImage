@@ -55,6 +55,11 @@ LOGIN_LOGO = f"{ASSETS}/nextlink-login-logo.svg"
 # imaging/extensions/<uuid>/ (reviewed in the repo), frames included.
 PENGUIN = "nextlink-penguin@nextlink"
 PENGUIN_SHORTCUT = "<Control><Alt><Shift>p"
+# Windows shortcuts GNOME lacks: Ctrl+Shift+Esc Task Manager (Resources), Win+R Run,
+# Win+I Settings, Win+A Quick Settings, Win+N notifications. Terminal: Ctrl+V pastes,
+# Ctrl+C still stops a command (copy stays Ctrl+Shift+C). Win+V stays notifications:
+# no clipboard history on purpose.
+TASK_MANAGER_KEY = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/nextlink-task-manager/"
 # Six 512x512 poses cut from NextDesk-4K/Handoff/animation/penguin.png (3x2 sheet).
 PENGUIN_FRAMES = ("walk-1", "walk-2", "walk-3", "front", "wave", "blink")
 PENGUIN_IMPORTS = {"gi://Clutter", "gi://Gio", "gi://GLib", "gi://Meta", "gi://Shell", "gi://St",
@@ -188,6 +193,25 @@ button-layout=':minimize,maximize,close'
 
 [org/gnome/settings-daemon/plugins/media-keys]
 home=['<Super>e']
+control-center=['<Super>i']
+custom-keybindings=['{TASK_MANAGER_KEY}']
+
+[{TASK_MANAGER_KEY.strip("/")}]
+name='Task Manager'
+command='resources'
+binding='<Control><Shift>Escape'
+
+[org/gnome/shell/keybindings]
+toggle-quick-settings=['<Super>a', '<Super>s']
+toggle-application-view=@as []
+toggle-message-tray=['<Super>n', '<Super>v', '<Super>m']
+focus-active-notification=@as []
+
+[org/gnome/desktop/wm/keybindings]
+panel-run-dialog=['<Super>r', '<Alt>F2']
+
+[org/gnome/Ptyxis/Shortcuts]
+paste-clipboard='<ctrl>v'
 
 [org/gnome/desktop/background]
 picture-uri='file://{WALLPAPER_LIGHT}'

@@ -121,7 +121,11 @@ def test_dconf_values_parse_with_real_schemas(tmp: Path, schemadirs: dict) -> No
                                                                   if Path("/usr/share/gnome-shell/extensions/tiling-assistant@ubuntu.com/schemas").is_dir() else system),
                "/org/gnome/desktop/wm/preferences/": ("org.gnome.desktop.wm.preferences", system),
                "/org/gnome/settings-daemon/plugins/media-keys/": ("org.gnome.settings-daemon.plugins.media-keys", system),
-               "/org/gnome/desktop/background/": ("org.gnome.desktop.background", system)}
+               "/org/gnome/desktop/background/": ("org.gnome.desktop.background", system),
+               "/org/gnome/shell/keybindings/": ("org.gnome.shell.keybindings", system),
+               "/org/gnome/desktop/wm/keybindings/": ("org.gnome.desktop.wm.keybindings", system),
+               "/org/gnome/Ptyxis/Shortcuts/": ("org.gnome.Ptyxis.Shortcuts", system),
+               wl.TASK_MANAGER_KEY: ("org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:" + wl.TASK_MANAGER_KEY, system)}
     section = None
     for line in wl.user_defaults().splitlines():
         if line.startswith("["):
@@ -144,8 +148,25 @@ def test_dconf_values_parse_with_real_schemas(tmp: Path, schemadirs: dict) -> No
     assert gsettings(profile, dtp, "org.gnome.shell.extensions.dash-to-panel", "status-icon-padding") == "2"
     assert gsettings(profile, dtp, "org.gnome.shell.extensions.dash-to-panel", "tray-padding") == "0"
     assert gsettings(profile, system, "org.gnome.shell.extensions.ding", "start-corner") == "'top-left'"
+    tm = "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:" + wl.TASK_MANAGER_KEY
+    assert gsettings(profile, system, tm, "binding") == "'<Control><Shift>Escape'"
+    assert gsettings(profile, system, tm, "command") == "'resources'"
+    assert gsettings(profile, system, "org.gnome.settings-daemon.plugins.media-keys", "custom-keybindings") == f"['{wl.TASK_MANAGER_KEY}']"
+    assert gsettings(profile, system, "org.gnome.Ptyxis.Shortcuts", "paste-clipboard") == "'<ctrl>v'"
+    assert gsettings(profile, system, "org.gnome.Ptyxis.Shortcuts", "copy-clipboard") == "'<ctrl><shift>c'"  # Ctrl+C still stops
+    assert "<Super>r" in gsettings(profile, system, "org.gnome.desktop.wm.keybindings", "panel-run-dialog")
+    assert gsettings(profile, system, "org.gnome.shell.keybindings", "toggle-application-view") == "@as []"
+    # No Super key is bound twice across the keys we set.
+    bound = {}
+    for schema, key in (("org.gnome.shell.keybindings", "toggle-quick-settings"), ("org.gnome.shell.keybindings", "toggle-message-tray"),
+                        ("org.gnome.shell.keybindings", "focus-active-notification"), ("org.gnome.shell.keybindings", "toggle-application-view"),
+                        ("org.gnome.desktop.wm.keybindings", "panel-run-dialog"),
+                        ("org.gnome.settings-daemon.plugins.media-keys", "control-center"), ("org.gnome.settings-daemon.plugins.media-keys", "home")):
+        for combo in eval(gsettings(profile, system, schema, key).replace("@as ", "")):
+            assert combo not in bound, f"{combo} bound to {bound.get(combo)} and {key}"
+            bound[combo] = key
     # Super+V stays GNOME's notification list: there is no clipboard history by design.
-    assert "clipboard" not in wl.user_defaults().lower()
+    assert "clipboard-indicator" not in wl.user_defaults().lower() and "clipboard-history" not in wl.user_defaults().lower()
     assert "screensaver" not in wl.user_defaults()
 
 
