@@ -13,6 +13,11 @@ set -euo pipefail
 log() { echo "[chromium] $*"; }
 
 snap wait system seed.loaded 2>/dev/null || true
+# Force-installed Teams pop-out is read from the snap's own common directory.
+install -d /var/snap/chromium/common/nextlink-extensions
+if [ -f /usr/share/nextlink/nextlink-extensions/teams-chat-popout.crx ]; then
+  cp -a /usr/share/nextlink/nextlink-extensions/. /var/snap/chromium/common/nextlink-extensions/
+fi
 if ! snap list chromium >/dev/null 2>&1; then
   for attempt in 1 2 3 4 5; do
     snap install chromium && break

@@ -53,6 +53,12 @@ def main() -> None:
     noc = plan(["tabby", "vantage-alpha"])
     assert {row["id"] for row in noc["debs"]} == {"tabby", "vantage-alpha"}
     assert all(row["url"].startswith("http://192.168.26.106:8090/apps/") for row in noc["debs"])
+    # Imaging host refreshes these files; the laptop URL must not pin a version.
+    tabby = next(row for row in noc["debs"] if row["id"] == "tabby")
+    assert tabby["url"].endswith("/tabby-latest-linux-x64.deb"), tabby
+    crt = plan(["securecrt"])
+    assert crt["debs"][0]["id"] == "securecrt"
+    assert crt["debs"][0]["url"].endswith("/securecrt-latest-ubuntu26-amd64.deb"), crt
     stale = plan(["atera"])
     assert stale["apt"] == [] and stale["debs"] == [], stale
     assert stale["skipped"] == [{"id": "atera", "reason": "not installed on Ubuntu images"}], stale
@@ -91,7 +97,8 @@ def main() -> None:
     # The old home-encryption wizard is not installed on the TPM-FDE image (review M6).
     assert "install-setup-wizard.sh" not in text
     assert "webgui" not in text
-    assert 'for extra in ubuntu_apps.py ubuntu-desktop.sh ubuntu_desktop.py install-windows-agents.sh' in text
+    assert "ubuntu_apps.py ubuntu-desktop.sh ubuntu_desktop.py install-windows-agents.sh" in text
+    assert "install-displaylink.sh" in text and "install-vault-keyring.sh" in text
     assert 'if [ ! -f "$INSTALL_ROOT/scripts/$extra" ]' not in text
     # The installer script contains the imaging-host URL. It must not stay on the laptop.
     assert "rm -f /opt/late-install-linux-encryption.sh" in text
@@ -104,6 +111,13 @@ def main() -> None:
         "setup-entra-authd.sh",
         "install-windows-agents.sh",
         "verify-security.sh",
+        "install-displaylink.sh",
+        "install-vault-keyring.sh",
+        "vault_keyring.py",
+        "vendor-app-update.sh",
+        "teams-popout.tar.gz",
+        "teams-chat-popout.crx",
+        "updates.xml",
     ):
         assert name in published, name
     agents = Path(__file__).with_name("install-windows-agents.sh").read_text()
