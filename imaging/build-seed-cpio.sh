@@ -56,10 +56,24 @@ for f in \
   scripts/install-chromium.sh \
   scripts/harden-image-baseline.sh \
   scripts/setup-timeshift.sh \
-  scripts/verify-security.sh
+  scripts/verify-security.sh \
+  scripts/install-displaylink.sh \
+  scripts/install-vault-keyring.sh \
+  scripts/vault_keyring.py \
+  scripts/vendor-app-update.sh
 do
     install -m 755 "$repo/$f" "$nc/extras/$(basename "$f")"
 done
+bash "$repo/scripts/pack-teams-popout.sh" "$nc/extras/teams-popout.tar.gz"
+chmod 644 "$nc/extras/teams-popout.tar.gz"
+# Signing key stays off git and must match the public key in manifest.json.
+pop_key="${TEAMS_POPOUT_KEY:-/opt/imaging-private/teams-popout.pem}"
+[ -f "$pop_key" ] || { echo "missing Teams pop-out signing key $pop_key"; exit 1; }
+python3 "$repo/scripts/pack_teams_crx.py" --src "$repo/scripts/teams-popout" --key "$pop_key" \
+  --out "$nc/extras"
+install -d /opt/linuximage/apps/teams-chat-popout
+cp -a "$nc/extras/teams-chat-popout.crx" "$nc/extras/updates.xml" /opt/linuximage/apps/teams-chat-popout/
+chmod 644 "$nc/extras/teams-chat-popout.crx" "$nc/extras/updates.xml"
 # The Windows-style desktop is a folder, so it travels as one tarball.
 bash "$repo/scripts/pack-windows-layout.sh" "$nc/extras/windows-layout.tar.gz"
 chmod 644 "$nc/extras/windows-layout.tar.gz"

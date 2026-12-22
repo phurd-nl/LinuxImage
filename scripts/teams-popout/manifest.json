@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Teams Chat Pop-out",
+  "version": "1.1.0",
+  "description": "Open Microsoft Teams web chats in their own compact windows. Unofficial; not made by Microsoft.",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://teams.cloud.microsoft/*",
+        "https://teams.microsoft.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": [
+    "storage"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "action": {
+    "default_title": "Teams Chat Pop-out settings",
+    "default_popup": "options.html"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs72LLonHQkyZdV1kjRnkmhf0xTt5hqTfXodBXGzBzypoid/+AoHB0izB191lwKhN4J5SYo/z8R7efOWyP/CMJmc8jNDxrIeVTMYSdiCV6+QFRuFx0HrF3oXd+UhUi11dt+GdCkX8+V7aomGwBL/7GX4UjIUD2dXXB1r5VVlKw15bR64qpkF5FIRXpKLgepEIA+IRh4gC5g+IfC6Pui43f7XFFcoFSGk5T+rpeq230vqDZ8tmiNLZAk+wyMJbJEGwcnHdbv2UMz1sUD7XrCpDOrc6BEtdt8JDApQkaLe38YNVFsHmmOxV8Nv9EduqIYnxQf9hS9opnv1UV0XAG/sC5QIDAQAB"
+}
