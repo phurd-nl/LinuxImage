@@ -23,6 +23,7 @@ echo "== Baseline still holds"
 check "Secure Boot on"                "mokutil --sb-state | grep -qi enabled"
 check "root is encrypted"             "lsblk -s -no TYPE \"\$(findmnt -no SOURCE /)\" | grep -q crypt"
 check "ufw active, deny incoming"     "ufw status verbose | grep -q 'deny (incoming)'"
+check "ufw covers IPv6"               "grep -q '^IPV6=yes' /etc/default/ufw"
 check "ssh server not running"        "! systemctl is-active ssh"
 check "no nullok"                     "! grep -q nullok /etc/pam.d/common-auth"
 check "faillock in PAM"               "grep -q pam_faillock /etc/pam.d/common-auth"
@@ -41,7 +42,8 @@ check "martian logging stays on"      "sysctl -n net.ipv4.conf.all.log_martians 
 check "secure redirects off"          "sysctl -n net.ipv4.conf.all.secure_redirects | grep -qx 0"
 check "unused net protocols blocked"  "grep -q '^install dccp /bin/true' /etc/modprobe.d/linux-image-fs.conf && grep -q '^install sctp /bin/true' /etc/modprobe.d/linux-image-fs.conf"
 check "ssh agent forwarding off"      "grep -q 'ForwardAgent no' /etc/ssh/ssh_config.d/50-nextlink.conf"
-check "chrome policy parses"          "python3 -m json.tool /etc/opt/chrome/policies/managed/nextlink.json"
+check "chromium policy parses"        "python3 -m json.tool /etc/chromium-browser/policies/managed/nextlink.json"
+check "chromium uses the vault"       "snap connections chromium | awk '\$1==\"password-manager-service\" && \$3==\":password-manager-service\"' | grep -q ."
 check "firefox policy parses"         "python3 -m json.tool /etc/firefox/policies/policies.json"
 check "installer script removed"      "test ! -e /opt/late-install-linux-encryption.sh"
 check "cups web interface off"        "grep -q '^WebInterface No' /etc/cups/cupsd.conf"
@@ -51,7 +53,15 @@ check "no pending security updates"   "[ -z \"\$(apt list --upgradable 2>/dev/nu
 check "Wazuh running"                 "systemctl is-active wazuh-agent"
 check "UniFi Endpoint installed"      "dpkg -s unifi-endpoint | grep -q 'install ok installed'"
 check "NextDesk Endpoint running"     "systemctl is-active nextdesk-agent"
+check "no Atera (retired 11 Dec)"     "! systemctl list-unit-files 2>/dev/null | grep -qi atera && test ! -e /opt/AteraAgent"
+check "no SSH host keys (no server)"  "dpkg-query -W -f='\${Status}' openssh-server 2>/dev/null | grep -q 'install ok installed' || ! ls /etc/ssh/ssh_host_*_key >/dev/null 2>&1"
+check "Google repos https + Signed-By" "! grep -lE '^deb ' /etc/apt/sources.list.d/google*.list 2>/dev/null | xargs -r grep -LE 'signed-by=.*https://' | grep -q ."
+check "no globally trusted Google key" "! ls /etc/apt/trusted.gpg.d/google*.gpg >/dev/null 2>&1"
+check "desktop layout installed and clear of sign-in files" "bash /usr/local/lib/nextlink-windows-layout/windows-layout.sh --verify"
 check "NextDesk Endpoint enrolled"    "test -f /var/lib/nextdesk/device-credential.json && test ! -e /etc/nextdesk/enroll.token"
+
+echo "== Listening sockets (for the release record; addresses only)"
+ss -lntuH 2>/dev/null | awk '{print "      " $1, $5}' | sort -u
 
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

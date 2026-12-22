@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Work desktop for the Ubuntu image: bottom dock, Teams, Outlook, OneDrive.
+"""Work desktop for the Ubuntu image: bottom dock, Chromium, Teams, Outlook, OneDrive.
 
 The files are written for the system, so every account gets the same dock.
-Teams and Outlook are Chrome app windows. OneDrive is the Microsoft 365
+Teams and Outlook are Chromium app windows (Chromium is a first-boot snap). OneDrive is the Microsoft 365
 account in Settings > Online Accounts, shown as a drive in Files.
 """
 from __future__ import annotations
 
 TEAMS_URL = "https://teams.microsoft.com"
 OUTLOOK_URL = "https://outlook.office.com"
-CHROME = "google-chrome.desktop"
+BROWSER = "chromium_chromium.desktop"  # the snap's launcher
+BROWSER_BIN = "/snap/bin/chromium"
+BROWSER_POLICY = "/etc/chromium-browser/policies/managed/nextlink.json"  # read by the snap
 TEAMS = "teams-pwa.desktop"
 OUTLOOK = "outlook-pwa.desktop"
 FILES = "org.gnome.Nautilus.desktop"
 TEAMS_ICON = "/usr/share/icons/hicolor/256x256/apps/teams-pwa.png"
 OUTLOOK_ICON = "/usr/share/icons/hicolor/256x256/apps/outlook-pwa.png"
-CHROME_FLAGS = "--no-first-run --no-default-browser-check"
+BROWSER_FLAGS = "--no-first-run --no-default-browser-check"
 # GNOME's own Microsoft 365 app: what Settings > Online Accounts uses when Client ID is
 # left blank. Public client, no secret. It needs tenant-wide admin consent in Entra.
 GOA_CLIENT_ID = "b155a604-3c31-4079-93b0-6bb6aa9d5464"
@@ -26,7 +28,7 @@ ONEDRIVE = "nextlink-onedrive.desktop"
 
 
 def dock_defaults() -> str:
-    pins = ", ".join(f"'{name}'" for name in (CHROME, TEAMS, OUTLOOK, ONEDRIVE, FILES))
+    pins = ", ".join(f"'{name}'" for name in (BROWSER, TEAMS, OUTLOOK, ONEDRIVE, FILES))
     return (
         "[org/gnome/shell]\n"
         f"favorite-apps=[{pins}]\n"
@@ -76,7 +78,7 @@ def desktop_file(name: str, url: str, wm_class: str, icon: str) -> str:
         "[Desktop Entry]\n"
         f"Name={name}\n"
         "Comment=Work app\n"
-        f"Exec=google-chrome {CHROME_FLAGS} --app={url} --class={wm_class}\n"
+        f"Exec={BROWSER_BIN} {BROWSER_FLAGS} --app={url} --class={wm_class}\n"
         "Terminal=false\n"
         "Type=Application\n"
         f"Icon={icon}\n"
@@ -85,24 +87,9 @@ def desktop_file(name: str, url: str, wm_class: str, icon: str) -> str:
     )
 
 
-def chrome_initial_preferences() -> str:
-    import json
-    return json.dumps({
-        "distribution": {
-            "skip_first_run_ui": True,
-            "suppress_first_run_default_browser_prompt": True,
-            "make_chrome_default": True,
-            "do_not_create_desktop_shortcut": True,
-            "do_not_create_quick_launch_shortcut": True,
-            "show_welcome_page": False,
-            "import_bookmarks": False,
-            "import_history": False,
-            "import_search_engine": False,
-        }
-    }, indent=2) + "\n"
 
-
-def chrome_managed_policy() -> str:
+def browser_managed_policy() -> str:
+    """Chromium enterprise policy (same names as Chrome's)."""
     import json
     return json.dumps({
         "DefaultBrowserSettingEnabled": False,
@@ -125,6 +112,29 @@ def chrome_managed_policy() -> str:
         "EnableOnlineRevocationChecks": True,
         "SafeBrowsingExtendedReportingEnabled": False,
     }, indent=2) + "\n"
+
+
+def default_browser_mimeapps(existing: str = "") -> str:
+    """/etc/xdg/mimeapps.list with Chromium as the default for web links, keeping other lines."""
+    wanted = {kind: BROWSER for kind in (
+        "x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml")}
+    lines, section, done = [], None, set()
+    for line in existing.splitlines():
+        if line.startswith("["):
+            if section == "[Default Applications]":
+                lines += [f"{k}={v}" for k, v in wanted.items() if k not in done]
+                done.update(wanted)
+            section = line.strip()
+        elif section == "[Default Applications]" and line.split("=", 1)[0] in wanted:
+            key = line.split("=", 1)[0]
+            line = f"{key}={wanted[key]}"
+            done.add(key)
+        lines.append(line)
+    if section == "[Default Applications]":
+        lines += [f"{k}={v}" for k, v in wanted.items() if k not in done]
+    elif "[Default Applications]" not in lines:
+        lines += ["[Default Applications]"] + [f"{k}={v}" for k, v in wanted.items()]
+    return "\n".join(lines).lstrip("\n") + "\n"
 
 
 def firefox_policy() -> str:
@@ -330,6 +340,9 @@ def update_policy(codename: str) -> str:
         f'    "{origin}";\n'
         f'    "{origin}-security";\n'
         f'    "{origin}-updates";\n'
+        # Google Earth's repository (security review F03). Wazuh is left out on purpose:
+        # an agent newer than the Wazuh manager stops reporting.
+        '    "Google LLC:stable";\n'
         "};\n"
         "Unattended-Upgrade::Automatic-Reboot \"false\";\n"
         f"// {codename}\n"

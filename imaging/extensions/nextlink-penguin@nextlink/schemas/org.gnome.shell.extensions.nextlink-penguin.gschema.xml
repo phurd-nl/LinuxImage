@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.nextlink-penguin" path="/org/gnome/shell/extensions/nextlink-penguin/">
+    <key name="walk-shortcut" type="as">
+      <default>['&lt;Control&gt;&lt;Alt&gt;&lt;Shift&gt;p']</default>
+      <summary>Shortcut that sends the penguin across the screen. Empty turns it off.</summary>
+    </key>
+  </schema>
+</schemalist>
