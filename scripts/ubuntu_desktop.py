@@ -109,6 +109,18 @@ def browser_managed_policy() -> str:
         "AutofillCreditCardEnabled": False,
         "PaymentMethodQueryEnabled": False,
         "DefaultPopupsSetting": 2,
+        # Chat pop-out is a same-origin Teams window. Every other site stays blocked.
+        "PopupsAllowedForUrls": [
+            "https://teams.microsoft.com",
+            "https://teams.cloud.microsoft",
+        ],
+        "ExtensionSettings": {
+            "nokedjcplkcafdidlfiammnidjfminda": {
+                "installation_mode": "force_installed",
+                "toolbar_pin": "force_pinned",
+                "update_url": "file:///var/snap/chromium/common/nextlink-extensions/updates.xml",
+            }
+        },
         "EnableOnlineRevocationChecks": True,
         "SafeBrowsingExtendedReportingEnabled": False,
     }, indent=2) + "\n"
@@ -581,6 +593,8 @@ def update_policy(codename: str) -> str:
         # Google Earth's repository (security review F03). Wazuh is left out on purpose:
         # an agent newer than the Wazuh manager stops reporting.
         '    "Google LLC:stable";\n'
+        # DisplayLink driver updates from the Synaptics repository.
+        '    "Synaptics Inc:stable";\n'
         "};\n"
         "Unattended-Upgrade::Automatic-Reboot \"false\";\n"
         f"// {codename}\n"

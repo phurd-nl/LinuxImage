@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teams Chat Pop-out settings</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 0; padding: 16px; width: 300px; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  .row { display: flex; gap: 12px; }
+  .row label { flex: 1; }
+  input[type="number"] { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 6px; margin-top: 4px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0; }
+  .check input { margin-top: 4px; }
+  button { font: inherit; padding: 6px 14px; border: 0; border-radius: 6px; cursor: pointer; }
+  #save { background: #5b5fc7; color: #fff; }
+  #status { min-height: 21px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<form id="form">
+  <h1>Pop-out window size</h1>
+  <div class="row">
+    <label>Width (pixels)<input id="width" type="number" min="300" max="4000" step="1" required></label>
+    <label>Height (pixels)<input id="height" type="number" min="300" max="4000" step="1" required></label>
+  </div>
+  <label class="check"><input id="remember" type="checkbox"><span>Use the size of the last window I resized instead</span></label>
+  <button id="save" type="submit">Save</button>
+  <button id="reset" type="button">Reset to default</button>
+  <p id="status" role="status"></p>
+</form>
+<script src="options.js"></script>
+</body>
+</html>

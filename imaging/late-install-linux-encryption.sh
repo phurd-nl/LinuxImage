@@ -159,10 +159,12 @@ fi
 
 echo "== Installing the software checked on the kiosk =="
 mkdir -p "$INSTALL_ROOT/scripts"
-for extra in ubuntu_apps.py ubuntu-desktop.sh ubuntu_desktop.py install-windows-agents.sh; do
+for extra in ubuntu_apps.py ubuntu-desktop.sh ubuntu_desktop.py install-windows-agents.sh install-displaylink.sh install-vault-keyring.sh vault_keyring.py vendor-app-update.sh; do
   fetch_extra "$extra" "$INSTALL_ROOT/scripts/$extra" || true
 done
-chmod 755 "$INSTALL_ROOT/scripts/ubuntu-desktop.sh" "$INSTALL_ROOT/scripts/install-windows-agents.sh" 2>/dev/null || true
+chmod 755 "$INSTALL_ROOT/scripts/ubuntu-desktop.sh" "$INSTALL_ROOT/scripts/install-windows-agents.sh" \
+  "$INSTALL_ROOT/scripts/install-displaylink.sh" "$INSTALL_ROOT/scripts/install-vault-keyring.sh" \
+  "$INSTALL_ROOT/scripts/vendor-app-update.sh" 2>/dev/null || true
 APP_PY="$INSTALL_ROOT/scripts/ubuntu_apps.py"
 if [ ! -f "$APP_PY" ] && [ -f /tmp/kiosk-scripts/ubuntu_apps.py ]; then
   APP_PY=/tmp/kiosk-scripts/ubuntu_apps.py
@@ -176,6 +178,10 @@ if [ -f "$APP_PY" ]; then
 else
   echo "WARN: ubuntu_apps.py missing"
 fi
+
+install -d /usr/share/nextlink/nextlink-extensions
+fetch_extra teams-chat-popout.crx /usr/share/nextlink/nextlink-extensions/teams-chat-popout.crx || true
+fetch_extra updates.xml /usr/share/nextlink/nextlink-extensions/updates.xml || true
 
 echo "== Work desktop, OneDrive, OS updates, and driver updates =="
 if [ -f "$INSTALL_ROOT/scripts/ubuntu-desktop.sh" ]; then

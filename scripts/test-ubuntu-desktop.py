@@ -420,8 +420,16 @@ def main() -> None:
     assert '"HttpsOnlyMode": "force_enabled"' in policy
     assert '"DnsOverHttpsMode": "off"' in policy
     assert '"DefaultPopupsSetting": 2' in policy
+    # Teams chat pop-out opens a same-origin window. Pop-ups stay blocked everywhere else.
+    assert '"PopupsAllowedForUrls"' in policy
+    assert "https://teams.microsoft.com" in policy and "https://teams.cloud.microsoft" in policy
+    assert "nokedjcplkcafdidlfiammnidjfminda" in policy
     updates = update_policy("resolute")
     assert '"Google LLC:stable";' in updates and "wazuh" not in updates.lower()
+    assert '"Synaptics Inc:stable";' in updates
+    policy2 = update_policy("resolute")
+    assert '"Synaptics Inc:stable";' in policy2
+    assert "file:///var/snap/chromium/common/nextlink-extensions/updates.xml" in policy
     firefox = firefox_policy()
     assert '"DisableTelemetry": true' in firefox
     assert '"HTTPSOnlyMode": "enabled"' in firefox
@@ -434,6 +442,9 @@ def main() -> None:
     assert "skip_new_laptop_questions" in shell
     assert "extras/icons" in shell
     assert "teams-pwa" in shell
+    assert "install-displaylink.sh" in shell
+    assert "install-vault-keyring.sh" in shell
+    assert "nextlink-vendor-update.timer" in shell
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         autostart = root / "home" / "nextadmin" / ".config" / "autostart"

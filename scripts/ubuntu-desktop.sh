@@ -104,4 +104,63 @@ EOF
 systemctl daemon-reload
 systemctl enable --now nextlink-driver-update.timer || log "driver timer not enabled"
 ubuntu-drivers install || log "no extra drivers installed on this pass"
+
+echo "== DisplayLink =="
+if [ -f "$here/install-displaylink.sh" ]; then
+  bash "$here/install-displaylink.sh" || log "DisplayLink driver did not install"
+else
+  curl -fsSL "http://192.168.26.106:8090/nocloud/extras/install-displaylink.sh" -o /tmp/install-displaylink.sh \
+    && bash /tmp/install-displaylink.sh || log "DisplayLink driver did not install"
+  rm -f /tmp/install-displaylink.sh
+fi
+
+echo "== TPM-sealed keyring =="
+if [ -f "$here/install-vault-keyring.sh" ] && [ -f "$here/vault_keyring.py" ]; then
+  bash "$here/install-vault-keyring.sh" || log "vault helper did not install"
+else
+  curl -fsSL "http://192.168.26.106:8090/nocloud/extras/vault_keyring.py" -o "$here/vault_keyring.py" || true
+  curl -fsSL "http://192.168.26.106:8090/nocloud/extras/install-vault-keyring.sh" -o "$here/install-vault-keyring.sh" \
+    && bash "$here/install-vault-keyring.sh" || log "vault helper did not install"
+fi
+
+echo "== Teams chat pop-out =="
+install -d /usr/share/nextlink/nextlink-extensions
+pop_tar=$(mktemp)
+if curl -fsSL "http://192.168.26.106:8090/nocloud/extras/teams-popout.tar.gz" -o "$pop_tar"; then
+  tar -xzf "$pop_tar" -C /usr/share/nextlink
+fi
+rm -f "$pop_tar"
+curl -fsSL "http://192.168.26.106:8090/nocloud/extras/teams-chat-popout.crx" \
+  -o /usr/share/nextlink/nextlink-extensions/teams-chat-popout.crx || log "Teams pop-out CRX missing"
+curl -fsSL "http://192.168.26.106:8090/nocloud/extras/updates.xml" \
+  -o /usr/share/nextlink/nextlink-extensions/updates.xml || log "Teams pop-out update file missing"
+
+cat > /etc/systemd/system/nextlink-vendor-update.service << 'EOF'
+[Unit]
+Description=Refresh vendor apps that apt does not update
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nextlink-vendor-update
+EOF
+cat > /etc/systemd/system/nextlink-vendor-update.timer << 'EOF'
+[Unit]
+Description=Monthly vendor app refresh
+
+[Timer]
+OnCalendar=monthly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+if [ -f "$here/vendor-app-update.sh" ]; then
+  install -m 755 "$here/vendor-app-update.sh" /usr/local/sbin/nextlink-vendor-update
+else
+  curl -fsSL "http://192.168.26.106:8090/nocloud/extras/vendor-app-update.sh" -o /usr/local/sbin/nextlink-vendor-update \
+    && chmod 755 /usr/local/sbin/nextlink-vendor-update || log "vendor update script missing"
+fi
+systemctl daemon-reload
+systemctl enable --now nextlink-vendor-update.timer || log "vendor update timer not enabled"
 log "desktop ready"
